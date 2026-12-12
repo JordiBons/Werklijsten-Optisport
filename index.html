@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Werklijsten</title>
+<meta name="description" content="Werklijsten: schoonmaaklijsten, controlerondes en andere werkprocessen aftekenen.">
+<meta name="theme-color" content="#06222e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Werklijsten">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--card:light-dark(#fff,#0c3242);--ink:light-dark(#06222e,#dff1f7);--mute:light-dark(#4a6773,#9cc0cc);--line:light-dark(#c3dde6,#1d4a5c);--acc:#ff2e7e;--head:#06222e;--headink:#dff1f7}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-weight:600;line-height:1.1;margin:0;letter-spacing:-.01em}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+[hidden]{display:none!important}
+header{background:var(--head);color:var(--headink);padding-top:env(safe-area-inset-top)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left)) 0 max(16px,env(safe-area-inset-right))}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:16px 0 0}
+.top h1{font-size:clamp(26px,5vw,36px);flex:1}
+.hb{height:44px;padding:0 14px;border-radius:12px;border:1px solid rgb(223 241 247/.35);background:transparent;color:var(--headink);font-weight:500}
+.hb.acc{background:var(--acc);border-color:var(--acc);color:#fff}
+nav{display:flex;gap:4px;overflow-x:auto;padding-top:12px}
+nav a{flex:none;color:var(--headink);text-decoration:none;padding:12px 16px;border-radius:12px 12px 0 0;opacity:.75;font-weight:500}
+nav a.on{background:var(--bg);color:var(--ink);opacity:1}
+main{padding:22px 0 calc(64px + env(safe-area-inset-bottom))}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:18px}
+.bar h2{font-size:clamp(22px,4vw,32px);margin-right:auto}
+.btn{height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.ghost{background:transparent}
+.btn.sq{width:44px;padding:0;font-size:22px}
+.btn.wide{width:100%;height:52px;font-size:17px}
+.chip{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:15px;margin:0}
+.chip input{width:20px;height:20px;accent-color:var(--acc)}
+input[type=date]{height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 10px;font-size:16px}
+.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:22px}
+.sum div{background:var(--card);border-radius:16px;padding:12px 16px}
+.sum b{display:block;font-size:clamp(26px,5vw,38px);line-height:1.1;font-weight:600}
+.sum b.acc{color:var(--acc)}
+.sum span{font-size:14px;color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:16px;align-items:start}
+.card{background:var(--card);border-radius:18px;padding:18px;border:1px solid var(--line)}
+.card h3{font-size:20px}
+.meta{font-size:14px;color:var(--mute);margin:4px 0 12px}
+.prog{height:8px;border-radius:8px;background:var(--line);overflow:hidden;margin-bottom:10px}
+.prog i{display:block;height:100%;background:var(--acc);transition:width .3s}
+.card.full .prog i{background:var(--ink)}
+.task{display:flex;align-items:center;gap:12px;width:100%;text-align:start;background:none;border:0;border-top:1px solid var(--line);padding:10px 2px;min-height:58px}
+.box{flex:none;width:32px;height:32px;border-radius:9px;border:2px solid var(--mute);display:grid;place-items:center}
+.task.done .box{background:var(--acc);border-color:var(--acc)}
+.task.done .box::after{content:"";width:13px;height:7px;border:3px solid #fff;border-top:0;border-right:0;transform:translateY(-2px) rotate(-45deg)}
+.task.busy{opacity:.55}
+.task .t{flex:1}
+.task.done .t{color:var(--mute)}
+.who{display:block;font-size:13px;color:var(--ink);font-weight:500}
+.who em{font-weight:400;color:var(--mute)}
+.empty{background:var(--card);border-radius:18px;padding:28px;text-align:center;color:var(--mute)}
+.note{font-size:14px;color:var(--mute);margin:-6px 0 18px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row .t{flex:1 1 200px}
+.row small{color:var(--mute);display:block}
+.tag{font-size:12px;font-weight:600;padding:2px 8px;border-radius:6px;background:var(--bg);margin-left:6px}
+.tag.red{background:var(--acc);color:#fff}
+label{display:block;font-size:14px;font-weight:500;margin:14px 0 6px}
+.f{width:100%;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px}
+textarea.f{height:auto;min-height:150px;padding:10px 12px;line-height:1.5}
+.pin{letter-spacing:.4em;font-size:22px}
+.err{color:var(--acc);font-weight:500;min-height:1.5em;margin:10px 0 0}
+dialog{border:0;border-radius:20px;padding:22px;background:var(--card);color:var(--ink);width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 24px)}
+dialog::backdrop{background:rgb(6 34 46/.6)}
+dialog h3{font-size:23px;margin-bottom:6px}
+.acts{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:20px}
+.acts .l{margin-right:auto}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;background:var(--card);border-radius:14px}
+th,td{text-align:start;padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+.pct{display:flex;align-items:center;gap:8px}.pct .prog{flex:1;margin:0;min-width:60px}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-size:15px;z-index:9;max-width:calc(100vw - 32px)}
+.gate{min-height:100dvh;display:grid;place-items:center;padding:24px 16px;background:var(--head);color:var(--headink)}
+.gate .card{width:min(440px,100%);color:var(--ink);padding:24px}
+.gate h1{font-size:clamp(34px,8vw,48px);margin-bottom:6px}
+.gate .sub{margin:0 0 18px;opacity:.85}
+.hint{font-size:14px;opacity:.8;margin-top:18px;max-width:440px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+@media(max-width:420px){.two{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"><div class="gate"><p>Werklijsten laden…</p></div></div>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="config.js"></script>
+<script>
+{
+// ---------- Hulpjes ----------
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return ymd(d)};
+const monday=s=>{const d=parse(s);d.setDate(d.getDate()-(d.getDay()+6)%7);return ymd(d)};
+const weekNr=s=>{const d=parse(s);d.setDate(d.getDate()+3-(d.getDay()+6)%7);const j=new Date(d.getFullYear(),0,4);return 1+Math.round(((d-j)/864e5-3+(j.getDay()+6)%7)/7)};
+const nlDate=s=>parse(s).toLocaleDateString('nl-NL',{weekday:'long',day:'numeric',month:'long'});
+const nlShort=s=>parse(s).toLocaleDateString('nl-NL');
+const hhmm=iso=>{const d=new Date(iso);return isNaN(d)?'':pad(d.getHours())+':'+pad(d.getMinutes())};
+const uid=()=>Math.random().toString(36).slice(2,10);
+const today=()=>ymd(new Date());
+const CATS=['Schoonmaak','Controleronde','Technisch','Opening en sluiting','Overig'];
+const IDLE_MIN=5;
+const ls={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}}};
+const MSG={LOGIN_ONJUIST:'Naam of pincode klopt niet.',GEBLOKKEERD:'Te vaak een verkeerde pincode. Probeer het over 15 minuten opnieuw of vraag een beheerder je pincode te resetten.',
+  PIN_ONGELDIG:'De pincode moet uit precies 6 cijfers bestaan.',PIN_ONJUIST:'Je huidige pincode klopt niet.',NAAM_BESTAAT:'Er bestaat al een medewerker met deze naam.',
+  NAAM_LEEG:'Vul een voornaam en achternaam in.',GEEN_RECHT:'Dit mag je niet doen.',TOEKOMST:'Je kunt niet vooruit aftekenen.',ONBEKENDE_TAAK:'Deze taak bestaat niet meer. Vernieuw de pagina.',
+  EIGEN_ROL:'Je kunt jezelf geen medewerker maken.',EIGEN_ACCOUNT:'Je kunt jezelf niet verwijderen.',AL_INGERICHT:'De app is al ingericht. Log in.',LIJST_ONVOLLEDIG:'Geef de lijst een naam en minstens één taak.',
+  PERIODE_ONGELDIG:'Kies een periode van maximaal een jaar.',OFFLINE:'Geen verbinding. Controleer het internet en probeer opnieuw.',NIET_GEVONDEN:'Niet gevonden. Vernieuw de pagina.'};
+const msg=e=>MSG[e?.message]||'Er ging iets mis. Probeer het opnieuw.';
+
+// ---------- Verbinding ----------
+const CFG=window.WL_CONFIG||{};
+const configured=CFG.url&&CFG.key&&!/JOUW/.test(CFG.url+CFG.key);
+async function rpc(fn,args={}){
+  const h={'Content-Type':'application/json',apikey:CFG.key};
+  if(!String(CFG.key).startsWith('sb_'))h.Authorization='Bearer '+CFG.key;
+  let r;
+  try{r=await fetch(CFG.url.replace(/\/$/,'')+(CFG.rest??'/rest/v1')+'/rpc/'+fn,{method:'POST',headers:h,body:JSON.stringify(args)})}
+  catch{throw new Error('OFFLINE')}
+  const j=await r.json().catch(()=>null);
+  if(!r.ok){const e=new Error(j?.message||'FOUT');if(e.message==='SESSIE_VERLOPEN')logout(true);throw e}
+  return j;
+}
+const api=(fn,args={})=>rpc(fn,{p_token:S.token,...args});
+
+// ---------- Status ----------
+const S={token:ls.get('wl-token'),me:null,shared:ls.get('wl-shared')!=='0',data:null,date:today(),view:'aftekenen',mine:ls.get('wl-mine')==='1',
+  busy:new Set(),exFrom:addDays(today(),-6),exTo:today(),exOut:'',csv:'',install:null};
+
+function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,3500)}
+const isAdmin=()=>S.me?.rol==='beheerder';
+const empName=id=>{const e=S.data?.medewerkers.find(x=>x.id===id);return e?e.voornaam+' '+e.achternaam:''};
+const per=l=>l.frequentie==='wekelijks'?monday(S.date):S.date;
+const key=(l,t,p)=>l+'|'+t+'|'+p;
+let AF=new Map();
+function indexAf(){AF=new Map((S.data?.aftekeningen||[]).map(a=>[key(a.lijst_id,a.taak_id,a.periode),a]))}
+
+// ---------- Schermen buiten de app ----------
+function gate(inner){$('#app').innerHTML=`<div class="gate"><div style="width:min(440px,100%)">${inner}${installHint()}</div></div>`}
+function installHint(){
+  const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+  if(standalone)return '';
+  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  return `<p class="hint" id="hint">${S.install?'<button class="hb" data-act="install">App installeren</button>':ios?'Tip: tik in Safari op de deelknop en kies <b>Zet op beginscherm</b>.':'Tip: kies in het browsermenu <b>App installeren</b> of <b>Toevoegen aan startscherm</b>.'}</p>`;
+}
+
+function showConfig(){gate(`<h1>Werklijsten</h1><div class="card"><h3>Nog niet gekoppeld</h3><p>Vul in <b>config.js</b> de Project URL en de anon/publishable key van je Supabase-project in.</p></div>`)}
+
+function showLogin(setup){
+  gate(`<h1>Werklijsten</h1><p class="sub">${setup?'Welkom! Maak eerst je eigen beheerdersaccount aan.':'Log in met je naam en pincode.'}</p>
+  <form class="card" id="loginF" autocomplete="off">
+    <div class="two"><div><label for="lV">Voornaam</label><input class="f" id="lV" required autocapitalize="words"></div>
+    <div><label for="lA">Achternaam</label><input class="f" id="lA" required autocapitalize="words"></div></div>
+    <label for="lP">Pincode${setup?' (kies 6 cijfers)':''}</label><input class="f pin" id="lP" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="off">
+    ${setup?'<label for="lP2">Herhaal pincode</label><input class="f pin" id="lP2" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="off">':''}
+    <label class="chip" style="margin-top:16px;width:100%"><input type="checkbox" id="lS" ${S.shared?'checked':''}> Gedeeld apparaat: na ${IDLE_MIN} minuten automatisch uitloggen</label>
+    <p class="err" id="lE" role="alert"></p>
+    <button class="btn pri wide">${setup?'Account aanmaken':'Inloggen'}</button>
+  </form>`);
+  $('#loginF').onsubmit=async ev=>{
+    ev.preventDefault();const v=$('#lV').value,a=$('#lA').value,p=$('#lP').value,btn=ev.target.querySelector('button');
+    if(setup&&p!==$('#lP2').value){$('#lE').textContent='De pincodes zijn niet gelijk.';return}
+    btn.disabled=true;$('#lE').textContent='';
+    try{
+      const r=await rpc(setup?'wl_eerste_beheerder':'wl_login',{p_voornaam:v,p_achternaam:a,p_pin:p});
+      if(r.fout){$('#lE').textContent=MSG[r.fout];$('#lP').value='';$('#lP').focus();btn.disabled=false;return}
+      S.shared=$('#lS').checked;ls.set('wl-shared',S.shared?'1':'0');
+      S.token=r.token;S.me=r.me;ls.set('wl-token',r.token);touch();
+      S.date=today();S.view='aftekenen';history.replaceState(null,'','#aftekenen');
+      await load();
+    }catch(e){$('#lE').textContent=msg(e);btn.disabled=false}
+  };
+  $('#lV').focus();
+}
+
+async function logout(expired){
+  const t=S.token;S.token=null;S.me=null;S.data=null;ls.set('wl-token',null);
+  if($('#dlg').open)$('#dlg').close();
+  if(t&&!expired)rpc('wl_logout',{p_token:t}).catch(()=>{});
+  showLogin(false);
+  if(expired)toast('Je bent uitgelogd. Log opnieuw in.');
+}
+
+// ---------- Inactiviteit (gedeeld apparaat) ----------
+function touch(){ls.set('wl-active',String(Date.now()))}
+['pointerdown','keydown'].forEach(t=>addEventListener(t,()=>{if(S.token)touch()},{passive:true}));
+setInterval(()=>{if(S.token&&S.shared&&Date.now()-Number(ls.get('wl-active')||0)>IDLE_MIN*6e4)logout()},15000);
+
+// ---------- Gegevens ----------
+async function load(quiet){
+  try{
+    S.data=await api('wl_data',{p_datum:S.date});S.me=S.data.me;indexAf();render();
+  }catch(e){if(S.token&&!quiet){if(!S.data)$('#app').innerHTML=`<div class="gate"><div class="card"><p>${esc(msg(e))}</p><button class="btn pri" data-act="retry">Opnieuw proberen</button></div></div>`;else toast(msg(e))}}
+}
+setInterval(()=>{if(S.token&&S.data&&!document.hidden&&!S.busy.size)load(true)},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.token&&S.data)load(true)});
+
+// ---------- App ----------
+function render(){
+  if(!S.data)return;
+  const v=isAdmin()?S.view:'aftekenen';
+  const tabs=[['aftekenen','Aftekenen'],...(isAdmin()?[['lijsten','Lijsten'],['medewerkers','Medewerkers'],['export','Export']]:[])];
+  $('#app').innerHTML=`<header><div class="wrap"><div class="top"><h1>Werklijsten</h1>
+    ${S.install?'<button class="hb" data-act="install">Installeren</button>':''}
+    <button class="hb" data-act="account">${esc(S.me.voornaam)}</button><button class="hb acc" data-act="logout">Uitloggen</button></div>
+    <nav>${tabs.map(([k,l])=>`<a href="#${k}" class="${v===k?'on':''}">${l}</a>`).join('')}</nav></div></header>
+    <main class="wrap" id="main">${({aftekenen:vAf,lijsten:vLijst,medewerkers:vMw,export:vEx})[v]()}</main>`;
+}
+
+function vAf(){
+  const ls_=S.data.lijsten.filter(l=>!S.mine||!l.medewerker_id||l.medewerker_id===S.me.id);
+  let tot=0,done=0;
+  ls_.forEach(l=>l.taken.forEach(t=>{tot++;if(AF.has(key(l.id,t.id,per(l))))done++}));
+  const isToday=S.date===today();
+  const head=`<div class="bar"><h2>${esc(nlDate(S.date))}${isToday?' · vandaag':''}</h2>
+    <button class="btn sq" data-act="day" data-n="-1" aria-label="Vorige dag">‹</button>
+    <input type="date" id="dt" value="${S.date}" max="${today()}" aria-label="Datum">
+    <button class="btn sq" data-act="day" data-n="1" aria-label="Volgende dag" ${isToday?'disabled':''}>›</button>
+    ${isToday?'':'<button class="btn" data-act="today">Vandaag</button>'}
+    <label class="chip"><input type="checkbox" id="mine" ${S.mine?'checked':''}> Alleen mijn lijsten</label></div>
+    <div class="sum"><div><b class="acc">${tot?Math.round(done/tot*100):0}%</b><span>afgetekend</span></div><div><b>${done}</b><span>klaar</span></div><div><b>${tot-done}</b><span>open</span></div></div>`;
+  if(!ls_.length)return head+`<p class="empty">${S.data.lijsten.length?'Er zijn geen lijsten aan jou gekoppeld. Zet het filter uit om alles te zien.':isAdmin()?'Nog geen lijsten. Maak je eerste lijst aan onder Lijsten.':'Er zijn nog geen lijsten.'}</p>`;
+  return head+'<div class="grid">'+ls_.map(l=>{
+    const p=per(l);const n=l.taken.filter(t=>AF.has(key(l.id,t.id,p))).length;
+    return `<section class="card${n&&n===l.taken.length?' full':''}"><h3>${esc(l.naam)}</h3>
+    <p class="meta">${l.categorie?esc(l.categorie)+' · ':''}${l.frequentie==='wekelijks'?'Wekelijks, week '+weekNr(S.date):'Dagelijks'} · ${l.medewerker_id?esc(empName(l.medewerker_id)||'onbekend'):'Iedereen'} · ${n}/${l.taken.length}</p>
+    <div class="prog"><i style="width:${l.taken.length?n/l.taken.length*100:0}%"></i></div>
+    ${l.taken.map(t=>{const k=key(l.id,t.id,p),a=AF.get(k);
+      return `<button class="task${a?' done':''}${S.busy.has(k)?' busy':''}" data-act="tick" data-l="${esc(l.id)}" data-t="${esc(t.id)}"><span class="box"></span><span class="t">${esc(t.tekst)}${a?`<span class="who">${esc(a.naam)} · ${hhmm(a.tijd)}${a.opmerking?` <em>· ${esc(a.opmerking)}</em>`:''}</span>`:''}</span></button>`}).join('')}
+    </section>`}).join('')+'</div>';
+}
+
+function vLijst(){
+  const L=S.data.lijsten;
+  return `<div class="bar"><h2>Lijsten</h2><button class="btn pri" data-act="editL">+ Nieuwe lijst</button></div>
+  ${L.length?'<div class="grid">'+L.map(l=>`<section class="card"><h3>${esc(l.naam)}</h3>
+    <p class="meta">${l.categorie?esc(l.categorie)+' · ':''}${l.frequentie==='wekelijks'?'Wekelijks':'Dagelijks'} · ${l.medewerker_id?esc(empName(l.medewerker_id)||'onbekend'):'Iedereen'} · ${l.taken.length} taken</p>
+    ${l.taken.slice(0,4).map(t=>`<div class="row"><span class="t">${esc(t.tekst)}</span></div>`).join('')}${l.taken.length>4?`<div class="row"><small>en nog ${l.taken.length-4}…</small></div>`:''}
+    <div class="acts"><button class="btn ghost l" data-act="delL" data-id="${esc(l.id)}">Verwijderen</button><button class="btn" data-act="editL" data-id="${esc(l.id)}">Bewerken</button></div></section>`).join('')+'</div>'
+  :'<p class="empty">Nog geen lijsten. Maak er een aan met de knop hierboven.</p>'}`;
+}
+
+function vMw(){
+  const M=S.data.medewerkers;
+  return `<div class="bar"><h2>Medewerkers</h2><button class="btn pri" data-act="editM">+ Medewerker</button></div>
+  <p class="note">Medewerkers loggen in met voornaam, achternaam en een pincode van 6 cijfers. Geef de pincode persoonlijk door.</p>
+  <div class="card">${M.map(m=>{const k=S.data.lijsten.filter(l=>l.medewerker_id===m.id).map(l=>l.naam);
+    return `<div class="row"><span class="t"><b>${esc(m.voornaam+' '+m.achternaam)}</b>${m.rol==='beheerder'?'<span class="tag">beheerder</span>':''}${m.geblokkeerd?'<span class="tag red">geblokkeerd</span>':''}
+    <small>${k.length?'Gekoppeld aan: '+esc(k.join(', ')):'Niet gekoppeld aan een lijst'}</small></span>
+    <button class="btn" data-act="editM" data-id="${esc(m.id)}">Bewerken</button>${m.id!==S.me.id?`<button class="btn ghost" data-act="delM" data-id="${esc(m.id)}">Verwijderen</button>`:''}</div>`}).join('')}</div>`;
+}
+
+function vEx(){
+  return `<div class="bar"><h2>Export</h2></div>
+  <div class="card"><p style="margin:0">Kies een periode. Je krijgt een CSV-bestand dat direct opent in Excel, met per taak of, door wie en hoe laat hij is afgetekend.</p>
+  <div class="bar" style="margin:14px 0 0"><label style="margin:0">Van<br><input type="date" id="exF" value="${S.exFrom}" max="${today()}"></label>
+  <label style="margin:0">Tot en met<br><input type="date" id="exT" value="${S.exTo}" max="${today()}"></label>
+  <button class="btn pri" data-act="export" style="align-self:end">Maak export</button></div></div>
+  <div id="exOut" style="margin-top:20px">${S.exOut}</div>`;
+}
+
+async function doExport(){
+  const f=S.exFrom,t=S.exTo;if(!f||!t||f>t){toast('Kies een geldige periode');return}
+  $('#exOut').innerHTML='<p class="empty">Gegevens ophalen…</p>';
+  let d;try{d=await api('wl_export',{p_van:f,p_tot:t})}catch(e){$('#exOut').innerHTML='';toast(msg(e));return}
+  const A=new Map(d.aftekeningen.map(a=>[key(a.lijst_id,a.taak_id,a.periode),a]));
+  const rows=[['Datum','Week','Lijst','Soort','Frequentie','Taak','Status','Afgetekend door','Tijd','Opmerking']],stat=[];
+  for(const l of d.lijsten){
+    const ps=[];for(let x=f;x<=t;x=addDays(x,1)){const p=l.frequentie==='wekelijks'?monday(x):x;if(!ps.includes(p))ps.push(p)}
+    let tot=0,ok=0;
+    for(const p of ps)for(const tk of l.taken){const a=A.get(key(l.id,tk.id,p));tot++;if(a)ok++;
+      rows.push([nlShort(p),weekNr(p),l.naam,l.categorie,l.frequentie==='wekelijks'?'Wekelijks':'Dagelijks',tk.tekst,a?'Afgetekend':'Open',a?.naam||'',a?hhmm(a.tijd):'',a?.opmerking||''])}
+    stat.push({l,tot,ok});
+  }
+  const cell=v=>{v=String(v);return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  S.csv='﻿'+rows.map(r=>r.map(cell).join(';')).join('\r\n');
+  S.exOut=`<div class="bar"><h2 style="font-size:22px">${rows.length-1} regels</h2><button class="btn pri" data-act="download">Download CSV</button></div>
+  <div class="scroll"><table><thead><tr><th>Lijst</th><th>Afgetekend</th><th>Open</th><th>Score</th></tr></thead><tbody>${stat.map(x=>{const pc=x.tot?Math.round(x.ok/x.tot*100):0;
+    return `<tr><td>${esc(x.l.naam)}</td><td>${x.ok}</td><td>${x.tot-x.ok}</td><td><div class="pct"><div class="prog"><i style="width:${pc}%"></i></div>${pc}%</div></td></tr>`}).join('')}</tbody></table></div>`;
+  $('#exOut').innerHTML=S.exOut;
+}
+function download(){
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([S.csv],{type:'text/csv;charset=utf-8'}));
+  a.download=`werklijsten_${S.exFrom}_${S.exTo}.csv`;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+}
+
+// ---------- Dialogen ----------
+function dialog(html){const d=$('#dlg');d.innerHTML=html;if(!d.open)d.showModal();return d}
+const closeD=()=>$('#dlg').close();
+function ask(title,text,ok,fn){dialog(`<h3>${esc(title)}</h3><p>${esc(text)}</p><div class="acts"><button class="btn" data-act="close">Annuleren</button><button class="btn pri" id="okB">${esc(ok)}</button></div>`);$('#okB').onclick=()=>{closeD();fn()}}
+
+async function tick(lid,tid){
+  const l=S.data.lijsten.find(x=>x.id===lid);if(!l)return;
+  const t=l.taken.find(x=>x.id===tid),p=per(l),k=key(lid,tid,p),a=AF.get(k);
+  if(S.busy.has(k))return;
+  if(a)return detail(l,t,p,a);
+  S.busy.add(k);AF.set(k,{lijst_id:lid,taak_id:tid,periode:p,medewerker_id:S.me.id,naam:S.me.naam,tijd:new Date().toISOString()});render();
+  try{const r=await api('wl_aftekenen',{p_lijst:lid,p_taak:tid,p_periode:p});S.data.aftekeningen.push(r)}
+  catch(e){AF.delete(k);toast(msg(e))}
+  S.busy.delete(k);indexAf();render();
+}
+function detail(l,t,p,a){
+  const mag=a.medewerker_id===S.me.id||isAdmin();
+  dialog(`<h3>${esc(t.tekst)}</h3><p class="meta">${esc(l.naam)} · afgetekend door <b>${esc(a.naam)}</b> op ${esc(new Date(a.tijd).toLocaleDateString('nl-NL'))} om ${hhmm(a.tijd)}</p>
+    ${mag?`<label for="opm">Opmerking (bijv. een meetwaarde of bijzonderheid)</label><textarea class="f" id="opm" maxlength="500" style="min-height:90px">${esc(a.opmerking||'')}</textarea>`:a.opmerking?`<p>${esc(a.opmerking)}</p>`:''}
+    <div class="acts">${mag?'<button class="btn ghost l" id="inB">Aftekening intrekken</button>':''}<button class="btn" data-act="close">Sluiten</button>${mag?'<button class="btn pri" id="svB">Opmerking opslaan</button>':''}</div>`);
+  if(!mag)return;
+  const args={p_lijst:l.id,p_taak:t.id,p_periode:p};
+  $('#svB').onclick=async()=>{try{await api('wl_opmerking',{...args,p_tekst:$('#opm').value});closeD();toast('Opmerking opgeslagen');load(true)}catch(e){toast(msg(e))}};
+  $('#inB').onclick=async()=>{try{await api('wl_intrekken',args);closeD();toast('Aftekening ingetrokken');load(true)}catch(e){toast(msg(e))}};
+}
+
+function editL(id){
+  const l=S.data.lijsten.find(x=>x.id===id)||{naam:'',categorie:'Schoonmaak',frequentie:'dagelijks',medewerker_id:null,taken:[]};
+  dialog(`<form id="lf"><h3>${id?'Lijst bewerken':'Nieuwe lijst'}</h3>
+    <label for="fN">Naam</label><input class="f" id="fN" required value="${esc(l.naam)}" placeholder="Bijv. Schoonmaak kleedkamers">
+    <div class="two"><div><label for="fC">Soort</label><input class="f" id="fC" list="cats" value="${esc(l.categorie)}"><datalist id="cats">${CATS.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
+    <div><label for="fF">Hoe vaak</label><select class="f" id="fF"><option value="dagelijks">Dagelijks</option><option value="wekelijks">Wekelijks</option></select></div></div>
+    <label for="fM">Gekoppelde medewerker</label><select class="f" id="fM"><option value="">Iedereen</option>${S.data.medewerkers.map(m=>`<option value="${esc(m.id)}">${esc(m.voornaam+' '+m.achternaam)}</option>`).join('')}</select>
+    <label for="fT">Taken, één per regel</label><textarea class="f" id="fT" required>${esc(l.taken.map(t=>t.tekst).join('\n'))}</textarea>
+    <p class="err" id="fE"></p>
+    <div class="acts"><button class="btn" type="button" data-act="close">Annuleren</button><button class="btn pri">Opslaan</button></div></form>`);
+  $('#fF').value=l.frequentie;$('#fM').value=l.medewerker_id||'';
+  $('#lf').onsubmit=async ev=>{ev.preventDefault();
+    const old=new Map(l.taken.map(t=>[t.tekst,t.id]));
+    const taken=[...new Set($('#fT').value.split('\n').map(s=>s.trim()).filter(Boolean))].map(tekst=>({id:old.get(tekst)||uid(),tekst}));
+    try{await api('wl_lijst_opslaan',{p_id:id||null,p_naam:$('#fN').value,p_categorie:$('#fC').value,p_frequentie:$('#fF').value,p_medewerker:$('#fM').value||null,p_taken:taken});
+      closeD();toast('Lijst opgeslagen');load(true)}catch(e){$('#fE').textContent=msg(e)}};
+}
+
+function editM(id){
+  const m=S.data.medewerkers.find(x=>x.id===id)||{voornaam:'',achternaam:'',rol:'medewerker'};
+  dialog(`<form id="mf" autocomplete="off"><h3>${id?'Medewerker bewerken':'Nieuwe medewerker'}</h3>
+    <div class="two"><div><label for="mV">Voornaam</label><input class="f" id="mV" required value="${esc(m.voornaam)}"></div>
+    <div><label for="mA">Achternaam</label><input class="f" id="mA" required value="${esc(m.achternaam)}"></div></div>
+    <label for="mR">Rol</label><select class="f" id="mR"><option value="medewerker">Medewerker: alleen aftekenen</option><option value="beheerder">Beheerder: ook lijsten, medewerkers en export</option></select>
+    <label for="mP">${id?'Nieuwe pincode (leeg laten = niet wijzigen)':'Pincode (6 cijfers)'}</label>
+    <div style="display:flex;gap:10px"><input class="f pin" id="mP" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" ${id?'':'required'} autocomplete="off"><button class="btn" type="button" id="mG">Maak pincode</button></div>
+    ${id&&m.geblokkeerd?'<p class="note" style="margin:8px 0 0">Deze medewerker is geblokkeerd. Een nieuwe pincode heft de blokkade op.</p>':''}
+    <p class="err" id="mE"></p>
+    <div class="acts"><button class="btn" type="button" data-act="close">Annuleren</button><button class="btn pri">Opslaan</button></div></form>`);
+  $('#mR').value=m.rol;
+  $('#mG').onclick=()=>{const a=new Uint32Array(1);crypto.getRandomValues(a);$('#mP').value=String(a[0]%1000000).padStart(6,'0')};
+  $('#mf').onsubmit=async ev=>{ev.preventDefault();const pin=$('#mP').value;
+    try{await api('wl_medewerker_opslaan',{p_id:id||null,p_voornaam:$('#mV').value,p_achternaam:$('#mA').value,p_rol:$('#mR').value,p_pin:pin||null});
+      closeD();toast(pin?`Opgeslagen. Pincode: ${pin}. Geef deze persoonlijk door.`:'Opgeslagen');load(true)}catch(e){$('#mE').textContent=msg(e)}};
+}
+
+function account(){
+  dialog(`<form id="af" autocomplete="off"><h3>${esc(S.me.naam)}</h3><p class="meta">${S.me.rol==='beheerder'?'Beheerder':'Medewerker'}${S.shared?' · gedeeld apparaat, automatisch uitloggen na '+IDLE_MIN+' minuten':''}</p>
+    <label for="aO">Huidige pincode</label><input class="f pin" id="aO" type="password" inputmode="numeric" maxlength="6" required>
+    <label for="aN">Nieuwe pincode (6 cijfers)</label><input class="f pin" id="aN" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required>
+    <p class="err" id="aE"></p>
+    <div class="acts"><button class="btn" type="button" data-act="close">Sluiten</button><button class="btn pri">Pincode wijzigen</button></div></form>`);
+  $('#af').onsubmit=async ev=>{ev.preventDefault();
+    try{await api('wl_pin_wijzigen',{p_oud:$('#aO').value,p_nieuw:$('#aN').value});closeD();toast('Je pincode is gewijzigd')}catch(e){$('#aE').textContent=msg(e)}};
+}
+
+// ---------- Gebeurtenissen ----------
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id;
+  if(a==='close')closeD();
+  else if(a==='tick')tick(b.dataset.l,b.dataset.t);
+  else if(a==='day'){S.date=addDays(S.date,+b.dataset.n);if(S.date>today())S.date=today();load()}
+  else if(a==='today'){S.date=today();load()}
+  else if(a==='logout')logout();
+  else if(a==='account')account();
+  else if(a==='retry')load();
+  else if(a==='reload')location.reload();
+  else if(a==='editL')editL(id);
+  else if(a==='delL'){const l=S.data.lijsten.find(x=>x.id===id);ask('Lijst verwijderen?',`"${l?.naam}" verdwijnt uit de app en uit nieuwe exports. Eerdere aftekeningen blijven in de database bewaard.`,'Verwijderen',async()=>{try{await api('wl_lijst_verwijderen',{p_id:id});load(true)}catch(e){toast(msg(e))}})}
+  else if(a==='editM')editM(id);
+  else if(a==='delM'){ask('Medewerker verwijderen?',`${empName(id)} kan dan niet meer inloggen. Eerdere aftekeningen blijven bewaard.`,'Verwijderen',async()=>{try{await api('wl_medewerker_verwijderen',{p_id:id});load(true)}catch(e){toast(msg(e))}})}
+  else if(a==='export')doExport();
+  else if(a==='download')download();
+  else if(a==='install'&&S.install){S.install.prompt();S.install.userChoice.finally(()=>{S.install=null;if(S.data)render();else if($('#hint'))$('#hint').remove()})}
+});
+document.addEventListener('change',ev=>{
+  const t=ev.target;
+  if(t.id==='dt'&&t.value){S.date=t.value>today()?today():t.value;load()}
+  else if(t.id==='mine'){S.mine=t.checked;ls.set('wl-mine',S.mine?'1':'0');render()}
+  else if(t.id==='exF')S.exFrom=t.value;
+  else if(t.id==='exT')S.exTo=t.value;
+});
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['aftekenen','lijsten','medewerkers','export'].includes(h)){S.view=h;render()}});
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();S.install=e;if(S.data)render();else if($('#hint'))$('#hint').outerHTML=installHint()});
+
+// ---------- Start ----------
+async function boot(){
+  if(!configured)return showConfig();
+  const h=location.hash.slice(1);if(['lijsten','medewerkers','export'].includes(h))S.view=h;
+  if(S.token){
+    if(S.shared&&Date.now()-Number(ls.get('wl-active')||0)>IDLE_MIN*6e4){S.token=null;ls.set('wl-token',null)}
+    else{touch();if(!S.data)return load();return}
+  }
+  try{const st=await rpc('wl_status');showLogin(!st.ingericht)}
+  catch(e){gate(`<h1>Werklijsten</h1><div class="card"><p>${esc(msg(e))}</p><button class="btn pri" data-act="reload">Opnieuw proberen</button></div>`)}
+}
+boot();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>

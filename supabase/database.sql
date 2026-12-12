@@ -1,0 +1,390 @@
+-- =====================================================================
+--  Werklijsten – database-opzet voor Supabase
+--  Plak dit hele bestand in Supabase: SQL Editor -> New query -> Run.
+--  Je kunt het veilig opnieuw draaien (bijvoorbeeld na een update):
+--  bestaande gegevens blijven bewaard.
+--
+--  Opzet: de tabellen zijn van buitenaf NIET direct te lezen of te
+--  wijzigen (row level security zonder policies). De app praat alleen
+--  via de functies hieronder, die elke keer de inlog (sessie) en de rol
+--  controleren. Pincodes worden alleen versleuteld (bcrypt) opgeslagen.
+-- =====================================================================
+
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;
+
+-- ---------- Tabellen -------------------------------------------------
+
+create table if not exists public.wl_medewerkers (
+  id               uuid primary key default gen_random_uuid(),
+  voornaam         text not null,
+  achternaam       text not null,
+  pin_hash         text not null,
+  rol              text not null default 'medewerker' check (rol in ('beheerder','medewerker')),
+  actief           boolean not null default true,
+  fouten           int not null default 0,
+  geblokkeerd_tot  timestamptz,
+  aangemaakt       timestamptz not null default now()
+);
+create unique index if not exists wl_medewerkers_naam
+  on public.wl_medewerkers (lower(voornaam), lower(achternaam)) where actief;
+
+create table if not exists public.wl_sessies (
+  token          text primary key,
+  medewerker_id  uuid not null references public.wl_medewerkers on delete cascade,
+  verloopt       timestamptz not null
+);
+
+create table if not exists public.wl_lijsten (
+  id             uuid primary key default gen_random_uuid(),
+  naam           text not null,
+  categorie      text not null default '',
+  frequentie     text not null default 'dagelijks' check (frequentie in ('dagelijks','wekelijks')),
+  medewerker_id  uuid references public.wl_medewerkers on delete set null,
+  taken          jsonb not null default '[]',
+  actief         boolean not null default true,
+  aangemaakt     timestamptz not null default now()
+);
+
+create table if not exists public.wl_aftekeningen (
+  lijst_id       uuid not null references public.wl_lijsten on delete cascade,
+  taak_id        text not null,
+  periode        date not null,           -- de dag, of de maandag van de week bij wekelijkse lijsten
+  medewerker_id  uuid references public.wl_medewerkers on delete set null,
+  naam           text not null,            -- naam op moment van aftekenen (blijft in de export staan)
+  tijd           timestamptz not null default now(),
+  opmerking      text,
+  primary key (lijst_id, taak_id, periode)
+);
+create index if not exists wl_aftekeningen_periode on public.wl_aftekeningen (periode);
+
+alter table public.wl_medewerkers  enable row level security;
+alter table public.wl_sessies      enable row level security;
+alter table public.wl_lijsten      enable row level security;
+alter table public.wl_aftekeningen enable row level security;
+revoke all on public.wl_medewerkers, public.wl_sessies, public.wl_lijsten, public.wl_aftekeningen from anon, authenticated;
+
+-- ---------- Hulpfuncties (niet van buitenaf aan te roepen) -------------
+
+create or replace function public.wl_vandaag() returns date
+language sql stable set search_path = public, extensions as
+$$ select (now() at time zone 'Europe/Amsterdam')::date $$;
+
+create or replace function public.wl_check_pin(p_pin text) returns void
+language plpgsql set search_path = public, extensions as $$
+begin
+  if p_pin is null or p_pin !~ '^[0-9]{6}$' then
+    raise exception 'PIN_ONGELDIG';
+  end if;
+end $$;
+
+create or replace function public.wl_me_json(m public.wl_medewerkers) returns json
+language sql stable set search_path = public, extensions as $$
+  select json_build_object('id', m.id, 'voornaam', m.voornaam, 'achternaam', m.achternaam,
+                           'naam', m.voornaam || ' ' || m.achternaam, 'rol', m.rol)
+$$;
+
+create or replace function public.wl_sessie(p_token text) returns public.wl_medewerkers
+language plpgsql security definer set search_path = public, extensions as $$
+declare m public.wl_medewerkers;
+begin
+  select mw.* into m
+    from wl_sessies s join wl_medewerkers mw on mw.id = s.medewerker_id
+   where s.token = p_token and s.verloopt > now() and mw.actief;
+  if not found then
+    raise exception 'SESSIE_VERLOPEN';
+  end if;
+  update wl_sessies set verloopt = now() + interval '30 days'
+   where token = p_token and verloopt < now() + interval '29 days';
+  return m;
+end $$;
+
+create or replace function public.wl_beheerder(p_token text) returns public.wl_medewerkers
+language plpgsql security definer set search_path = public, extensions as $$
+declare m public.wl_medewerkers;
+begin
+  m := wl_sessie(p_token);
+  if m.rol <> 'beheerder' then
+    raise exception 'GEEN_RECHT';
+  end if;
+  return m;
+end $$;
+
+-- ---------- Inloggen -------------------------------------------------
+
+create or replace function public.wl_status() returns json
+language sql stable security definer set search_path = public, extensions as $$
+  select json_build_object('ingericht', exists (select 1 from wl_medewerkers where actief))
+$$;
+
+create or replace function public.wl_login(p_voornaam text, p_achternaam text, p_pin text) returns json
+language plpgsql security definer set search_path = public, extensions as $$
+declare m public.wl_medewerkers; t text;
+begin
+  select * into m from wl_medewerkers
+   where actief
+     and lower(trim(voornaam))   = lower(trim(p_voornaam))
+     and lower(trim(achternaam)) = lower(trim(p_achternaam));
+  if not found then
+    perform pg_sleep(0.4);
+    return json_build_object('fout', 'LOGIN_ONJUIST');
+  end if;
+  if m.geblokkeerd_tot > now() then
+    return json_build_object('fout', 'GEBLOKKEERD');
+  end if;
+  if p_pin is null or m.pin_hash <> crypt(p_pin, m.pin_hash) then
+    -- 5 foute pogingen achter elkaar: 15 minuten geblokkeerd
+    update wl_medewerkers
+       set fouten = case when fouten + 1 >= 5 then 0 else fouten + 1 end,
+           geblokkeerd_tot = case when fouten + 1 >= 5 then now() + interval '15 minutes' else geblokkeerd_tot end
+     where id = m.id;
+    return json_build_object('fout', case when m.fouten + 1 >= 5 then 'GEBLOKKEERD' else 'LOGIN_ONJUIST' end);
+  end if;
+  update wl_medewerkers set fouten = 0, geblokkeerd_tot = null where id = m.id;
+  delete from wl_sessies where verloopt < now();
+  t := encode(gen_random_bytes(32), 'hex');
+  insert into wl_sessies (token, medewerker_id, verloopt) values (t, m.id, now() + interval '30 days');
+  return json_build_object('token', t, 'me', wl_me_json(m));
+end $$;
+
+-- Alleen te gebruiken zolang er nog niemand bestaat: maakt de eerste beheerder.
+create or replace function public.wl_eerste_beheerder(p_voornaam text, p_achternaam text, p_pin text) returns json
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  perform pg_advisory_xact_lock(424242);
+  if exists (select 1 from wl_medewerkers where actief) then
+    raise exception 'AL_INGERICHT';
+  end if;
+  perform wl_check_pin(p_pin);
+  if coalesce(trim(p_voornaam), '') = '' or coalesce(trim(p_achternaam), '') = '' then
+    raise exception 'NAAM_LEEG';
+  end if;
+  insert into wl_medewerkers (voornaam, achternaam, pin_hash, rol)
+  values (trim(p_voornaam), trim(p_achternaam), crypt(p_pin, gen_salt('bf')), 'beheerder');
+  return wl_login(p_voornaam, p_achternaam, p_pin);
+end $$;
+
+create or replace function public.wl_logout(p_token text) returns void
+language sql security definer set search_path = public, extensions as $$
+  delete from wl_sessies where token = p_token
+$$;
+
+create or replace function public.wl_pin_wijzigen(p_token text, p_oud text, p_nieuw text) returns void
+language plpgsql security definer set search_path = public, extensions as $$
+declare m public.wl_medewerkers;
+begin
+  m := wl_sessie(p_token);
+  if m.pin_hash <> crypt(coalesce(p_oud, ''), m.pin_hash) then
+    raise exception 'PIN_ONJUIST';
+  end if;
+  perform wl_check_pin(p_nieuw);
+  update wl_medewerkers set pin_hash = crypt(p_nieuw, gen_salt('bf')) where id = m.id;
+end $$;
+
+-- ---------- Gegevens ophalen -----------------------------------------
+
+create or replace function public.wl_data(p_token text, p_datum date) returns json
+language plpgsql security definer set search_path = public, extensions as $$
+declare m public.wl_medewerkers;
+begin
+  m := wl_sessie(p_token);
+  return json_build_object(
+    'me', wl_me_json(m),
+    'vandaag', wl_vandaag(),
+    'lijsten', coalesce((
+      select json_agg(json_build_object('id', id, 'naam', naam, 'categorie', categorie, 'frequentie', frequentie,
+                                        'medewerker_id', medewerker_id, 'taken', taken)
+                      order by categorie, naam)
+        from wl_lijsten where actief), '[]'),
+    'medewerkers', coalesce((
+      select json_agg(json_build_object('id', id, 'voornaam', voornaam, 'achternaam', achternaam, 'rol', rol,
+                                        'geblokkeerd', coalesce(geblokkeerd_tot > now(), false))
+                      order by voornaam, achternaam)
+        from wl_medewerkers where actief), '[]'),
+    'aftekeningen', coalesce((
+      select json_agg(json_build_object('lijst_id', lijst_id, 'taak_id', taak_id, 'periode', periode,
+                                        'medewerker_id', medewerker_id, 'naam', naam, 'tijd', tijd, 'opmerking', opmerking))
+        from wl_aftekeningen
+       where periode in (p_datum, date_trunc('week', p_datum)::date)), '[]')
+  );
+end $$;
+
+-- ---------- Aftekenen ------------------------------------------------
+
+create or replace function public.wl_aftekenen(p_token text, p_lijst uuid, p_taak text, p_periode date) returns json
+language plpgsql security definer set search_path = public, extensions as $$
+declare m public.wl_medewerkers; r public.wl_aftekeningen;
+begin
+  m := wl_sessie(p_token);
+  if p_periode > wl_vandaag() then
+    raise exception 'TOEKOMST';
+  end if;
+  if not exists (select 1 from wl_lijsten l, jsonb_array_elements(l.taken) t
+                  where l.id = p_lijst and l.actief and t->>'id' = p_taak) then
+    raise exception 'ONBEKENDE_TAAK';
+  end if;
+  insert into wl_aftekeningen (lijst_id, taak_id, periode, medewerker_id, naam)
+  values (p_lijst, p_taak, p_periode, m.id, m.voornaam || ' ' || m.achternaam)
+  on conflict do nothing;
+  select * into r from wl_aftekeningen where lijst_id = p_lijst and taak_id = p_taak and periode = p_periode;
+  return row_to_json(r);
+end $$;
+
+create or replace function public.wl_intrekken(p_token text, p_lijst uuid, p_taak text, p_periode date) returns void
+language plpgsql security definer set search_path = public, extensions as $$
+declare m public.wl_medewerkers;
+begin
+  m := wl_sessie(p_token);
+  delete from wl_aftekeningen
+   where lijst_id = p_lijst and taak_id = p_taak and periode = p_periode
+     and (medewerker_id = m.id or m.rol = 'beheerder');
+  if not found then
+    raise exception 'GEEN_RECHT';
+  end if;
+end $$;
+
+create or replace function public.wl_opmerking(p_token text, p_lijst uuid, p_taak text, p_periode date, p_tekst text) returns void
+language plpgsql security definer set search_path = public, extensions as $$
+declare m public.wl_medewerkers;
+begin
+  m := wl_sessie(p_token);
+  update wl_aftekeningen set opmerking = nullif(left(trim(p_tekst), 500), '')
+   where lijst_id = p_lijst and taak_id = p_taak and periode = p_periode
+     and (medewerker_id = m.id or m.rol = 'beheerder');
+  if not found then
+    raise exception 'GEEN_RECHT';
+  end if;
+end $$;
+
+-- ---------- Beheer: lijsten ------------------------------------------
+
+create or replace function public.wl_lijst_opslaan(p_token text, p_id uuid, p_naam text, p_categorie text,
+                                                   p_frequentie text, p_medewerker uuid, p_taken jsonb) returns uuid
+language plpgsql security definer set search_path = public, extensions as $$
+declare v_id uuid;
+begin
+  perform wl_beheerder(p_token);
+  if coalesce(trim(p_naam), '') = '' or jsonb_typeof(p_taken) <> 'array' or jsonb_array_length(p_taken) = 0 then
+    raise exception 'LIJST_ONVOLLEDIG';
+  end if;
+  if p_id is null then
+    insert into wl_lijsten (naam, categorie, frequentie, medewerker_id, taken)
+    values (trim(p_naam), coalesce(trim(p_categorie), ''), p_frequentie, p_medewerker, p_taken)
+    returning id into v_id;
+  else
+    update wl_lijsten set naam = trim(p_naam), categorie = coalesce(trim(p_categorie), ''), frequentie = p_frequentie,
+                          medewerker_id = p_medewerker, taken = p_taken
+     where id = p_id and actief
+    returning id into v_id;
+    if v_id is null then raise exception 'NIET_GEVONDEN'; end if;
+  end if;
+  return v_id;
+end $$;
+
+create or replace function public.wl_lijst_verwijderen(p_token text, p_id uuid) returns void
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  perform wl_beheerder(p_token);
+  update wl_lijsten set actief = false where id = p_id;   -- geschiedenis blijft bewaard
+end $$;
+
+-- ---------- Beheer: medewerkers --------------------------------------
+
+create or replace function public.wl_medewerker_opslaan(p_token text, p_id uuid, p_voornaam text, p_achternaam text,
+                                                        p_rol text, p_pin text) returns uuid
+language plpgsql security definer set search_path = public, extensions as $$
+declare m public.wl_medewerkers; v_id uuid;
+begin
+  m := wl_beheerder(p_token);
+  if coalesce(trim(p_voornaam), '') = '' or coalesce(trim(p_achternaam), '') = '' then
+    raise exception 'NAAM_LEEG';
+  end if;
+  if p_rol not in ('beheerder', 'medewerker') then
+    raise exception 'ROL_ONGELDIG';
+  end if;
+  if p_id is null then
+    perform wl_check_pin(p_pin);
+    insert into wl_medewerkers (voornaam, achternaam, pin_hash, rol)
+    values (trim(p_voornaam), trim(p_achternaam), crypt(p_pin, gen_salt('bf')), p_rol)
+    returning id into v_id;
+  else
+    if p_id = m.id and p_rol <> 'beheerder' then
+      raise exception 'EIGEN_ROL';
+    end if;
+    if coalesce(p_pin, '') <> '' then
+      perform wl_check_pin(p_pin);
+      update wl_medewerkers set pin_hash = crypt(p_pin, gen_salt('bf')), fouten = 0, geblokkeerd_tot = null
+       where id = p_id and actief;
+    end if;
+    update wl_medewerkers set voornaam = trim(p_voornaam), achternaam = trim(p_achternaam), rol = p_rol
+     where id = p_id and actief
+    returning id into v_id;
+    if v_id is null then raise exception 'NIET_GEVONDEN'; end if;
+  end if;
+  return v_id;
+exception when unique_violation then
+  raise exception 'NAAM_BESTAAT';
+end $$;
+
+create or replace function public.wl_medewerker_verwijderen(p_token text, p_id uuid) returns void
+language plpgsql security definer set search_path = public, extensions as $$
+declare m public.wl_medewerkers;
+begin
+  m := wl_beheerder(p_token);
+  if p_id = m.id then
+    raise exception 'EIGEN_ACCOUNT';
+  end if;
+  update wl_medewerkers set actief = false where id = p_id;   -- eerdere aftekeningen blijven bewaard
+  update wl_lijsten set medewerker_id = null where medewerker_id = p_id;
+  delete from wl_sessies where medewerker_id = p_id;
+end $$;
+
+-- ---------- Export ---------------------------------------------------
+
+create or replace function public.wl_export(p_token text, p_van date, p_tot date) returns json
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  perform wl_beheerder(p_token);
+  if p_tot < p_van or p_tot - p_van > 400 then
+    raise exception 'PERIODE_ONGELDIG';
+  end if;
+  return json_build_object(
+    'lijsten', coalesce((
+      select json_agg(json_build_object('id', id, 'naam', naam, 'categorie', categorie, 'frequentie', frequentie,
+                                        'medewerker_id', medewerker_id, 'taken', taken) order by categorie, naam)
+        from wl_lijsten where actief), '[]'),
+    'aftekeningen', coalesce((
+      select json_agg(json_build_object('lijst_id', lijst_id, 'taak_id', taak_id, 'periode', periode,
+                                        'naam', naam, 'tijd', tijd, 'opmerking', opmerking))
+        from wl_aftekeningen
+       where periode between date_trunc('week', p_van)::date and p_tot), '[]')
+  );
+end $$;
+
+-- ---------- Rechten --------------------------------------------------
+
+revoke all on function public.wl_vandaag(), public.wl_check_pin(text), public.wl_me_json(public.wl_medewerkers),
+                       public.wl_sessie(text), public.wl_beheerder(text)
+  from public, anon, authenticated;
+
+revoke all on function
+  public.wl_status(), public.wl_login(text, text, text), public.wl_eerste_beheerder(text, text, text),
+  public.wl_logout(text), public.wl_pin_wijzigen(text, text, text), public.wl_data(text, date),
+  public.wl_aftekenen(text, uuid, text, date), public.wl_intrekken(text, uuid, text, date),
+  public.wl_opmerking(text, uuid, text, date, text),
+  public.wl_lijst_opslaan(text, uuid, text, text, text, uuid, jsonb), public.wl_lijst_verwijderen(text, uuid),
+  public.wl_medewerker_opslaan(text, uuid, text, text, text, text), public.wl_medewerker_verwijderen(text, uuid),
+  public.wl_export(text, date, date)
+  from public;
+
+grant execute on function
+  public.wl_status(), public.wl_login(text, text, text), public.wl_eerste_beheerder(text, text, text),
+  public.wl_logout(text), public.wl_pin_wijzigen(text, text, text), public.wl_data(text, date),
+  public.wl_aftekenen(text, uuid, text, date), public.wl_intrekken(text, uuid, text, date),
+  public.wl_opmerking(text, uuid, text, date, text),
+  public.wl_lijst_opslaan(text, uuid, text, text, text, uuid, jsonb), public.wl_lijst_verwijderen(text, uuid),
+  public.wl_medewerker_opslaan(text, uuid, text, text, text, text), public.wl_medewerker_verwijderen(text, uuid),
+  public.wl_export(text, date, date)
+  to anon, authenticated;
+
+notify pgrst, 'reload schema';
