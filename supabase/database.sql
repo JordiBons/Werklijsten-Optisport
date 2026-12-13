@@ -35,6 +35,20 @@ create table if not exists public.wl_sessies (
   verloopt       timestamptz not null
 );
 
+create table if not exists public.wl_groepen (
+  id        uuid primary key default gen_random_uuid(),
+  naam      text not null,
+  alles     boolean not null default false,   -- leden van deze groep zien alle lijsten
+  volgorde  int not null default 0
+);
+create unique index if not exists wl_groepen_naam on public.wl_groepen (lower(naam));
+
+create table if not exists public.wl_medewerker_groepen (
+  medewerker_id  uuid not null references public.wl_medewerkers on delete cascade,
+  groep_id       uuid not null references public.wl_groepen on delete cascade,
+  primary key (medewerker_id, groep_id)
+);
+
 create table if not exists public.wl_lijsten (
   id             uuid primary key default gen_random_uuid(),
   naam           text not null,
@@ -45,6 +59,8 @@ create table if not exists public.wl_lijsten (
   actief         boolean not null default true,
   aangemaakt     timestamptz not null default now()
 );
+
+alter table public.wl_lijsten add column if not exists groep_id uuid references public.wl_groepen on delete set null;
 
 create table if not exists public.wl_aftekeningen (
   lijst_id       uuid not null references public.wl_lijsten on delete cascade,
@@ -82,14 +98,34 @@ create table if not exists public.wl_fotos (
   foreign key (lijst_id, taak_id, periode) references public.wl_aftekeningen on delete cascade
 );
 
+-- Wekelijkse controle van een lijst door een beheerder
+create table if not exists public.wl_controles (
+  lijst_id       uuid not null references public.wl_lijsten on delete cascade,
+  week           date not null,            -- maandag van de week
+  status         text not null check (status in ('akkoord','niet_akkoord')),
+  opmerking      text,
+  medewerker_id  uuid references public.wl_medewerkers on delete set null,
+  naam           text not null,
+  tijd           timestamptz not null default now(),
+  primary key (lijst_id, week)
+);
+
 alter table public.wl_medewerkers  enable row level security;
+alter table public.wl_groepen      enable row level security;
+alter table public.wl_medewerker_groepen enable row level security;
+alter table public.wl_controles    enable row level security;
 alter table public.wl_sessies      enable row level security;
 alter table public.wl_lijsten      enable row level security;
 alter table public.wl_aftekeningen enable row level security;
 alter table public.wl_lijst_opmerkingen enable row level security;
 alter table public.wl_fotos enable row level security;
 revoke all on public.wl_medewerkers, public.wl_sessies, public.wl_lijsten, public.wl_aftekeningen,
-              public.wl_lijst_opmerkingen, public.wl_fotos from anon, authenticated;
+              public.wl_lijst_opmerkingen, public.wl_fotos, public.wl_groepen, public.wl_medewerker_groepen,
+              public.wl_controles from anon, authenticated;
+
+-- Oude versies van functies waarvan de parameters zijn veranderd
+drop function if exists public.wl_lijst_opslaan(text, uuid, text, text, text, uuid, jsonb);
+drop function if exists public.wl_medewerker_opslaan(text, uuid, text, text, text, text);
 
 -- ---------- Hulpfuncties (niet van buitenaf aan te roepen) -------------
 
@@ -136,6 +172,32 @@ begin
   end if;
   return m;
 end $$;
+
+-- Mag deze medewerker deze lijst zien en aftekenen?
+-- Beheerders en leden van een groep met 'alles' zien alles; lijsten zonder groep ziet iedereen.
+create or replace function public.wl_mag_lijst(m public.wl_medewerkers, p_lijst uuid) returns boolean
+language sql stable security definer set search_path = public, extensions as $$
+  select exists (
+    select 1 from wl_lijsten l
+     where l.id = p_lijst and l.actief
+       and (l.groep_id is null or m.rol = 'beheerder'
+            or exists (select 1 from wl_medewerker_groepen mg join wl_groepen g on g.id = mg.groep_id
+                        where mg.medewerker_id = m.id and (g.alles or g.id = l.groep_id))))
+$$;
+
+create or replace function public.wl_groepen_json() returns json
+language sql stable security definer set search_path = public, extensions as $$
+  select coalesce(json_agg(json_build_object('id', id, 'naam', naam, 'alles', alles, 'volgorde', volgorde)
+                           order by volgorde, naam), '[]') from wl_groepen
+$$;
+
+create or replace function public.wl_lijsten_json(m public.wl_medewerkers) returns json
+language sql stable security definer set search_path = public, extensions as $$
+  select coalesce(json_agg(json_build_object('id', l.id, 'naam', l.naam, 'categorie', l.categorie, 'frequentie', l.frequentie,
+                                             'medewerker_id', l.medewerker_id, 'groep_id', l.groep_id, 'taken', l.taken)
+                           order by l.categorie, l.naam), '[]')
+    from wl_lijsten l where l.actief and (m is null or wl_mag_lijst(m, l.id))
+$$;
 
 -- ---------- Inloggen -------------------------------------------------
 
@@ -218,16 +280,14 @@ begin
   return json_build_object(
     'me', wl_me_json(m),
     'vandaag', wl_vandaag(),
-    'lijsten', coalesce((
-      select json_agg(json_build_object('id', id, 'naam', naam, 'categorie', categorie, 'frequentie', frequentie,
-                                        'medewerker_id', medewerker_id, 'taken', taken)
-                      order by categorie, naam)
-        from wl_lijsten where actief), '[]'),
+    'groepen', wl_groepen_json(),
+    'lijsten', wl_lijsten_json(m),
     'medewerkers', coalesce((
-      select json_agg(json_build_object('id', id, 'voornaam', voornaam, 'achternaam', achternaam, 'rol', rol,
-                                        'geblokkeerd', coalesce(geblokkeerd_tot > now(), false))
-                      order by voornaam, achternaam)
-        from wl_medewerkers where actief), '[]'),
+      select json_agg(json_build_object('id', mw.id, 'voornaam', mw.voornaam, 'achternaam', mw.achternaam, 'rol', mw.rol,
+                                        'geblokkeerd', coalesce(mw.geblokkeerd_tot > now(), false),
+                                        'groepen', coalesce((select json_agg(mg.groep_id) from wl_medewerker_groepen mg where mg.medewerker_id = mw.id), '[]'))
+                      order by mw.voornaam, mw.achternaam)
+        from wl_medewerkers mw where mw.actief), '[]'),
     'aftekeningen', coalesce((
       select json_agg(json_build_object('lijst_id', lijst_id, 'taak_id', taak_id, 'periode', periode,
                                         'medewerker_id', a.medewerker_id, 'naam', a.naam, 'tijd', a.tijd, 'opmerking', a.opmerking,
@@ -255,6 +315,9 @@ begin
   if not exists (select 1 from wl_lijsten l, jsonb_array_elements(l.taken) t
                   where l.id = p_lijst and l.actief and t->>'id' = p_taak) then
     raise exception 'ONBEKENDE_TAAK';
+  end if;
+  if not wl_mag_lijst(m, p_lijst) then
+    raise exception 'GEEN_RECHT';
   end if;
   insert into wl_aftekeningen (lijst_id, taak_id, periode, medewerker_id, naam)
   values (p_lijst, p_taak, p_periode, m.id, m.voornaam || ' ' || m.achternaam)
@@ -299,8 +362,8 @@ begin
   if p_periode > wl_vandaag() then
     raise exception 'TOEKOMST';
   end if;
-  if not exists (select 1 from wl_lijsten where id = p_lijst and actief) then
-    raise exception 'NIET_GEVONDEN';
+  if not wl_mag_lijst(m, p_lijst) then
+    raise exception 'GEEN_RECHT';
   end if;
   if coalesce(trim(p_tekst), '') = '' then
     delete from wl_lijst_opmerkingen where lijst_id = p_lijst and periode = p_periode;
@@ -357,7 +420,8 @@ end $$;
 -- ---------- Beheer: lijsten ------------------------------------------
 
 create or replace function public.wl_lijst_opslaan(p_token text, p_id uuid, p_naam text, p_categorie text,
-                                                   p_frequentie text, p_medewerker uuid, p_taken jsonb) returns uuid
+                                                   p_frequentie text, p_medewerker uuid, p_taken jsonb,
+                                                   p_groep uuid default null) returns uuid
 language plpgsql security definer set search_path = public, extensions as $$
 declare v_id uuid;
 begin
@@ -366,12 +430,12 @@ begin
     raise exception 'LIJST_ONVOLLEDIG';
   end if;
   if p_id is null then
-    insert into wl_lijsten (naam, categorie, frequentie, medewerker_id, taken)
-    values (trim(p_naam), coalesce(trim(p_categorie), ''), p_frequentie, p_medewerker, p_taken)
+    insert into wl_lijsten (naam, categorie, frequentie, medewerker_id, taken, groep_id)
+    values (trim(p_naam), coalesce(trim(p_categorie), ''), p_frequentie, p_medewerker, p_taken, p_groep)
     returning id into v_id;
   else
     update wl_lijsten set naam = trim(p_naam), categorie = coalesce(trim(p_categorie), ''), frequentie = p_frequentie,
-                          medewerker_id = p_medewerker, taken = p_taken
+                          medewerker_id = p_medewerker, taken = p_taken, groep_id = p_groep
      where id = p_id and actief
     returning id into v_id;
     if v_id is null then raise exception 'NIET_GEVONDEN'; end if;
@@ -389,7 +453,7 @@ end $$;
 -- ---------- Beheer: medewerkers --------------------------------------
 
 create or replace function public.wl_medewerker_opslaan(p_token text, p_id uuid, p_voornaam text, p_achternaam text,
-                                                        p_rol text, p_pin text) returns uuid
+                                                        p_rol text, p_pin text, p_groepen uuid[] default '{}') returns uuid
 language plpgsql security definer set search_path = public, extensions as $$
 declare m public.wl_medewerkers; v_id uuid;
 begin
@@ -419,6 +483,9 @@ begin
     returning id into v_id;
     if v_id is null then raise exception 'NIET_GEVONDEN'; end if;
   end if;
+  delete from wl_medewerker_groepen where medewerker_id = v_id;
+  insert into wl_medewerker_groepen (medewerker_id, groep_id)
+  select v_id, g.id from wl_groepen g where g.id = any (coalesce(p_groepen, '{}'));
   return v_id;
 exception when unique_violation then
   raise exception 'NAAM_BESTAAT';
@@ -437,6 +504,88 @@ begin
   delete from wl_sessies where medewerker_id = p_id;
 end $$;
 
+-- ---------- Beheer: groepen ------------------------------------------
+
+create or replace function public.wl_groep_opslaan(p_token text, p_id uuid, p_naam text, p_alles boolean, p_volgorde int default 0) returns uuid
+language plpgsql security definer set search_path = public, extensions as $$
+declare v_id uuid;
+begin
+  perform wl_beheerder(p_token);
+  if coalesce(trim(p_naam), '') = '' then
+    raise exception 'NAAM_LEEG';
+  end if;
+  if p_id is null then
+    insert into wl_groepen (naam, alles, volgorde) values (trim(p_naam), coalesce(p_alles, false), coalesce(p_volgorde, 0))
+    returning id into v_id;
+  else
+    update wl_groepen set naam = trim(p_naam), alles = coalesce(p_alles, false), volgorde = coalesce(p_volgorde, volgorde)
+     where id = p_id returning id into v_id;
+    if v_id is null then raise exception 'NIET_GEVONDEN'; end if;
+  end if;
+  return v_id;
+exception when unique_violation then
+  raise exception 'GROEP_BESTAAT';
+end $$;
+
+create or replace function public.wl_groep_verwijderen(p_token text, p_id uuid) returns void
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  perform wl_beheerder(p_token);
+  delete from wl_groepen where id = p_id;   -- lijsten van deze groep worden 'zonder groep'
+end $$;
+
+-- ---------- Controle (beheerders, per week) ---------------------------
+
+create or replace function public.wl_controle_data(p_token text, p_week date) returns json
+language plpgsql security definer set search_path = public, extensions as $$
+declare w date := date_trunc('week', p_week)::date;
+begin
+  perform wl_beheerder(p_token);
+  return json_build_object(
+    'week', w,
+    'vandaag', wl_vandaag(),
+    'groepen', wl_groepen_json(),
+    'lijsten', wl_lijsten_json(null),
+    'aftekeningen', coalesce((
+      select json_agg(json_build_object('lijst_id', a.lijst_id, 'taak_id', a.taak_id, 'periode', a.periode,
+                                        'naam', a.naam, 'tijd', a.tijd, 'opmerking', a.opmerking,
+                                        'foto', exists (select 1 from wl_fotos f where f.lijst_id = a.lijst_id and f.taak_id = a.taak_id and f.periode = a.periode)))
+        from wl_aftekeningen a where a.periode between w and w + 6), '[]'),
+    'lijstopmerkingen', coalesce((
+      select json_agg(json_build_object('lijst_id', lijst_id, 'periode', periode, 'tekst', tekst, 'naam', naam, 'tijd', tijd))
+        from wl_lijst_opmerkingen where periode between w and w + 6), '[]'),
+    'controles', coalesce((
+      select json_agg(json_build_object('lijst_id', lijst_id, 'week', week, 'status', status, 'opmerking', opmerking,
+                                        'naam', naam, 'tijd', tijd))
+        from wl_controles where week = w), '[]')
+  );
+end $$;
+
+create or replace function public.wl_controle_opslaan(p_token text, p_lijst uuid, p_week date, p_status text, p_opmerking text) returns void
+language plpgsql security definer set search_path = public, extensions as $$
+declare m public.wl_medewerkers; w date := date_trunc('week', p_week)::date;
+begin
+  m := wl_beheerder(p_token);
+  if w > wl_vandaag() then
+    raise exception 'TOEKOMST';
+  end if;
+  if coalesce(p_status, '') = '' then
+    delete from wl_controles where lijst_id = p_lijst and week = w;
+    return;
+  end if;
+  if p_status not in ('akkoord', 'niet_akkoord') then
+    raise exception 'STATUS_ONGELDIG';
+  end if;
+  if not exists (select 1 from wl_lijsten where id = p_lijst) then
+    raise exception 'NIET_GEVONDEN';
+  end if;
+  insert into wl_controles (lijst_id, week, status, opmerking, medewerker_id, naam)
+  values (p_lijst, w, p_status, nullif(left(trim(p_opmerking), 1000), ''), m.id, m.voornaam || ' ' || m.achternaam)
+  on conflict (lijst_id, week) do update
+    set status = excluded.status, opmerking = excluded.opmerking, medewerker_id = excluded.medewerker_id,
+        naam = excluded.naam, tijd = now();
+end $$;
+
 -- ---------- Export ---------------------------------------------------
 
 create or replace function public.wl_export(p_token text, p_van date, p_tot date) returns json
@@ -447,10 +596,11 @@ begin
     raise exception 'PERIODE_ONGELDIG';
   end if;
   return json_build_object(
-    'lijsten', coalesce((
-      select json_agg(json_build_object('id', id, 'naam', naam, 'categorie', categorie, 'frequentie', frequentie,
-                                        'medewerker_id', medewerker_id, 'taken', taken) order by categorie, naam)
-        from wl_lijsten where actief), '[]'),
+    'groepen', wl_groepen_json(),
+    'lijsten', wl_lijsten_json(null),
+    'controles', coalesce((
+      select json_agg(json_build_object('lijst_id', lijst_id, 'week', week, 'status', status, 'opmerking', opmerking, 'naam', naam, 'tijd', tijd))
+        from wl_controles where week between date_trunc('week', p_van)::date and p_tot), '[]'),
     'aftekeningen', coalesce((
       select json_agg(json_build_object('lijst_id', a.lijst_id, 'taak_id', a.taak_id, 'periode', a.periode,
                                         'naam', a.naam, 'tijd', a.tijd, 'opmerking', a.opmerking,
@@ -467,7 +617,9 @@ end $$;
 -- ---------- Rechten --------------------------------------------------
 
 revoke all on function public.wl_vandaag(), public.wl_check_pin(text), public.wl_me_json(public.wl_medewerkers),
-                       public.wl_sessie(text), public.wl_beheerder(text)
+                       public.wl_sessie(text), public.wl_beheerder(text),
+                       public.wl_mag_lijst(public.wl_medewerkers, uuid), public.wl_groepen_json(),
+                       public.wl_lijsten_json(public.wl_medewerkers)
   from public, anon, authenticated;
 
 revoke all on function
@@ -475,8 +627,10 @@ revoke all on function
   public.wl_logout(text), public.wl_pin_wijzigen(text, text, text), public.wl_data(text, date),
   public.wl_aftekenen(text, uuid, text, date), public.wl_intrekken(text, uuid, text, date),
   public.wl_opmerking(text, uuid, text, date, text),
-  public.wl_lijst_opslaan(text, uuid, text, text, text, uuid, jsonb), public.wl_lijst_verwijderen(text, uuid),
-  public.wl_medewerker_opslaan(text, uuid, text, text, text, text), public.wl_medewerker_verwijderen(text, uuid),
+  public.wl_lijst_opslaan(text, uuid, text, text, text, uuid, jsonb, uuid), public.wl_lijst_verwijderen(text, uuid),
+  public.wl_medewerker_opslaan(text, uuid, text, text, text, text, uuid[]), public.wl_medewerker_verwijderen(text, uuid),
+  public.wl_groep_opslaan(text, uuid, text, boolean, int), public.wl_groep_verwijderen(text, uuid),
+  public.wl_controle_data(text, date), public.wl_controle_opslaan(text, uuid, date, text, text),
   public.wl_lijst_opmerking(text, uuid, date, text), public.wl_foto_opslaan(text, uuid, text, date, text),
   public.wl_foto(text, uuid, text, date), public.wl_foto_verwijderen(text, uuid, text, date),
   public.wl_export(text, date, date)
@@ -487,8 +641,10 @@ grant execute on function
   public.wl_logout(text), public.wl_pin_wijzigen(text, text, text), public.wl_data(text, date),
   public.wl_aftekenen(text, uuid, text, date), public.wl_intrekken(text, uuid, text, date),
   public.wl_opmerking(text, uuid, text, date, text),
-  public.wl_lijst_opslaan(text, uuid, text, text, text, uuid, jsonb), public.wl_lijst_verwijderen(text, uuid),
-  public.wl_medewerker_opslaan(text, uuid, text, text, text, text), public.wl_medewerker_verwijderen(text, uuid),
+  public.wl_lijst_opslaan(text, uuid, text, text, text, uuid, jsonb, uuid), public.wl_lijst_verwijderen(text, uuid),
+  public.wl_medewerker_opslaan(text, uuid, text, text, text, text, uuid[]), public.wl_medewerker_verwijderen(text, uuid),
+  public.wl_groep_opslaan(text, uuid, text, boolean, int), public.wl_groep_verwijderen(text, uuid),
+  public.wl_controle_data(text, date), public.wl_controle_opslaan(text, uuid, date, text, text),
   public.wl_lijst_opmerking(text, uuid, date, text), public.wl_foto_opslaan(text, uuid, text, date, text),
   public.wl_foto(text, uuid, text, date), public.wl_foto_verwijderen(text, uuid, text, date),
   public.wl_export(text, date, date)

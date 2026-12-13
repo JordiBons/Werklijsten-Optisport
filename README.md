@@ -14,6 +14,8 @@ Een simpele webapp om werkprocessen af te tekenen: schoonmaaklijsten, controlero
 - **Twee rollen**:
   - *Medewerker*: aftekenen, en de eigen aftekeningen intrekken of van een opmerking voorzien.
   - *Beheerder*: daarnaast lijsten en medewerkers beheren, pincodes resetten en exporteren.
+- **Groepen** (bijv. Zwembad, Schoonmaak algemeen, IJsbaan, Horeca): koppel een lijst aan een groep via *Lijsten*, en geef medewerkers toegang via *Team* → medewerker aanpassen. Medewerkers zien alleen de lijsten van hun groep(en) plus lijsten zonder groep. Een groep met *ziet alle lijsten* aangevinkt (Schoonmaak algemeen) ziet alles. Beheerders zien altijd alles.
+- **Controle** (alleen beheerders): per week een overzicht per lijst met % afgetekend, open taken, opmerkingen en foto's. Zet per lijst *Akkoord* of *Niet akkoord* met een opmerking. Het resultaat komt mee in de export.
 - **Export** naar CSV voor Excel, over een gekozen periode, met per taak de status, wie hem aftekende, hoe laat, de opmerkingen en of er een foto is. Foto's zelf bekijk je in de app.
 
 ## Online zetten: stap voor stap

@@ -34,7 +34,7 @@ nav{display:flex;gap:4px;overflow-x:auto;padding-top:12px}
 nav a{flex:none;color:var(--headink);text-decoration:none;padding:12px 16px;border-radius:12px 12px 0 0;opacity:.75;font-weight:500}
 nav a.on{background:var(--bg);color:var(--ink);opacity:1}
 nav .k{display:none}
-@media(max-width:560px){nav{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px}nav a{padding:12px 2px;text-align:center;font-size:clamp(13px,4vw,15px)}nav .k{display:inline}nav .l{display:none}}
+@media(max-width:560px){nav{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px}nav a{padding:12px 1px;text-align:center;font-size:clamp(12px,3.7vw,15px)}nav .k{display:inline}nav .l{display:none}}
 main{padding:22px 0 calc(64px + env(safe-area-inset-bottom))}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:18px}
 .bar h2{font-size:clamp(22px,4vw,32px);margin-right:auto}
@@ -74,6 +74,29 @@ input[type=date]{height:44px;border-radius:12px;border:1px solid var(--line);bac
 .fbar{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
 label.btn{margin:0;cursor:pointer;font-size:16px;font-weight:500}
 .btn.busy{opacity:.55;pointer-events:none}
+.gh{font-size:20px;margin:26px 0 12px;display:flex;align-items:baseline;gap:10px}
+.gh small{font-size:14px;font-weight:400;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:-4px 0 18px}
+.chips button{height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:500;font-size:15px}
+.chips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.pill{display:inline-block;font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--bg);white-space:nowrap}
+.pill.ok{background:var(--ink);color:var(--bg)}
+.pill.no{background:var(--acc);color:#fff}
+.ctlh{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:6px 10px}
+.ctlh .pill{flex:none;margin-top:2px}
+.facts{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--mute);margin:8px 0 12px}
+.facts b{color:var(--ink)}
+.dag{border-top:1px solid var(--line);padding:10px 0}
+.dag .dh{display:flex;justify-content:space-between;gap:10px;font-weight:600}
+.dag small{display:block;color:var(--mute);margin-top:2px}
+.dag .n{font-size:14px;margin-top:4px}
+.dag .fb{margin-top:6px;height:36px;font-size:14px;padding:0 12px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.seg label{margin:0;white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 8px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:clamp(14px,4vw,16px);cursor:pointer}
+.seg input{accent-color:var(--acc);width:18px;height:18px;flex:none;margin:0}
+.seg label:has(input:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.gcheck{display:flex;flex-wrap:wrap;gap:8px}
+.gcheck .chip{height:44px}
 .empty{background:var(--card);border-radius:18px;padding:28px;text-align:center;color:var(--mute)}
 .note{font-size:14px;color:var(--mute);margin:-6px 0 18px}
 .row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
@@ -87,7 +110,7 @@ label{display:block;font-size:14px;font-weight:500;margin:14px 0 6px}
 textarea.f{height:auto;min-height:150px;padding:10px 12px;line-height:1.5}
 .pin{letter-spacing:.4em;font-size:22px}
 .err{color:var(--acc);font-weight:500;min-height:1.5em;margin:10px 0 0}
-dialog{border:0;border-radius:20px;padding:22px;background:var(--card);color:var(--ink);width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 24px)}
+dialog{overflow:auto;border:0;border-radius:20px;padding:22px;background:var(--card);color:var(--ink);width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 24px)}
 dialog::backdrop{background:rgb(6 34 46/.6)}
 dialog h3{font-size:23px;margin-bottom:6px}
 .acts{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:20px}
@@ -104,6 +127,7 @@ th,td{text-align:start;padding:9px 12px;border-bottom:1px solid var(--line);whit
 .hint{font-size:14px;opacity:.8;margin-top:18px;max-width:440px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
 @media(max-width:420px){.two{grid-template-columns:1fr}}
+@media(max-width:420px){.sum span{font-size:13px;line-height:1.3;display:block}.sum div{padding:10px 12px}.bar h2{flex-basis:100%}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -135,7 +159,7 @@ const MSG={LOGIN_ONJUIST:'Naam of pincode klopt niet.',GEBLOKKEERD:'Te vaak een 
   PIN_ONGELDIG:'De pincode moet uit precies 6 cijfers bestaan.',PIN_ONJUIST:'Je huidige pincode klopt niet.',NAAM_BESTAAT:'Er bestaat al een medewerker met deze naam.',
   NAAM_LEEG:'Vul een voornaam en achternaam in.',GEEN_RECHT:'Dit mag je niet doen.',TOEKOMST:'Je kunt niet vooruit aftekenen.',ONBEKENDE_TAAK:'Deze taak bestaat niet meer. Vernieuw de pagina.',
   EIGEN_ROL:'Je kunt jezelf geen medewerker maken.',EIGEN_ACCOUNT:'Je kunt jezelf niet verwijderen.',AL_INGERICHT:'De app is al ingericht. Log in.',LIJST_ONVOLLEDIG:'Geef de lijst een naam en minstens één taak.',
-  PERIODE_ONGELDIG:'Kies een periode van maximaal een jaar.',FOTO_ONGELDIG:'Deze foto kan niet worden opgeslagen. Probeer een andere foto.',OFFLINE:'Geen verbinding. Controleer het internet en probeer opnieuw.',NIET_GEVONDEN:'Niet gevonden. Vernieuw de pagina.'};
+  PERIODE_ONGELDIG:'Kies een periode van maximaal een jaar.',FOTO_ONGELDIG:'Deze foto kan niet worden opgeslagen. Probeer een andere foto.',OFFLINE:'Geen verbinding. Controleer het internet en probeer opnieuw.',NIET_GEVONDEN:'Niet gevonden. Vernieuw de pagina.',GROEP_BESTAAT:'Er bestaat al een groep met deze naam.',STATUS_ONGELDIG:'Kies akkoord of niet akkoord.'};
 const msg=e=>MSG[e?.message]||'Er ging iets mis. Probeer het opnieuw.';
 
 // ---------- Verbinding ----------
@@ -155,7 +179,8 @@ const api=(fn,args={})=>rpc(fn,{p_token:S.token,...args});
 
 // ---------- Status ----------
 const S={token:ls.get('wl-token'),me:null,shared:ls.get('wl-shared')!=='0',data:null,date:today(),view:'aftekenen',mine:ls.get('wl-mine')==='1',
-  busy:new Set(),exFrom:addDays(today(),-6),exTo:today(),exOut:'',csv:'',install:null};
+  busy:new Set(),exFrom:addDays(today(),-6),exTo:today(),exOut:'',csv:'',install:null,
+  grp:ls.get('wl-grp')||'',week:monday(today()),ctl:null,ctlBusy:false};
 
 function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,3500)}
 const isAdmin=()=>S.me?.rol==='beheerder';
@@ -163,6 +188,17 @@ const empName=id=>{const e=S.data?.medewerkers.find(x=>x.id===id);return e?e.voo
 const per=l=>l.frequentie==='wekelijks'?monday(S.date):S.date;
 const key=(l,t,p)=>l+'|'+t+'|'+p;
 let AF=new Map();
+const DAG=['ma','di','wo','do','vr','za','zo'];
+const grpNaam=id=>(S.data?.groepen||[]).find(g=>g.id===id)?.naam||'';
+// Lijsten groeperen in de volgorde van de groepen; lijsten zonder groep als laatste
+function perGroep(lijsten,groepen){
+  const out=(groepen||[]).map(g=>({g,l:lijsten.filter(x=>x.groep_id===g.id)})).filter(x=>x.l.length);
+  const rest=lijsten.filter(x=>!x.groep_id||!(groepen||[]).some(g=>g.id===x.groep_id));
+  if(rest.length)out.push({g:null,l:rest});
+  return out;
+}
+const secties=(lijsten,groepen,kaart)=>{const pg=perGroep(lijsten,groepen);
+  return pg.map(x=>`${pg.length>1||x.g?`<h3 class="gh">${x.g?esc(x.g.naam):'Zonder groep'}<small>${x.l.length} ${x.l.length===1?'lijst':'lijsten'}</small></h3>`:''}<div class="grid">${x.l.map(kaart).join('')}</div>`).join('')};
 let LO=new Map();
 function indexAf(){AF=new Map((S.data?.aftekeningen||[]).map(a=>[key(a.lijst_id,a.taak_id,a.periode),a]));LO=new Map((S.data?.lijstopmerkingen||[]).map(o=>[o.lijst_id+'|'+o.periode,o]))}
 
@@ -230,16 +266,21 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.token&&
 function render(){
   if(!S.data)return;
   const v=isAdmin()?S.view:'aftekenen';
-  const tabs=[['aftekenen','Aftekenen'],...(isAdmin()?[['lijsten','Lijsten'],['medewerkers','<span class="l">Medewerkers</span><span class="k">Team</span>'],['export','Export']]:[])];
+  const tabs=[['aftekenen','<span class="l">Aftekenen</span><span class="k">Taken</span>'],...(isAdmin()?[['lijsten','Lijsten'],['medewerkers','<span class="l">Medewerkers</span><span class="k">Team</span>'],['controle','Controle'],['export','Export']]:[])];
   $('#app').innerHTML=`<header><div class="wrap"><div class="top"><h1>Werklijsten</h1>
     ${S.install?'<button class="hb" data-act="install">Installeren</button>':''}
     <button class="hb" data-act="account">${esc(S.me.voornaam)}</button><button class="hb acc" data-act="logout">Uitloggen</button></div>
     <nav>${tabs.map(([k,l])=>`<a href="#${k}" class="${v===k?'on':''}">${l}</a>`).join('')}</nav></div></header>
-    <main class="wrap" id="main">${({aftekenen:vAf,lijsten:vLijst,medewerkers:vMw,export:vEx})[v]()}</main>`;
+    <main class="wrap" id="main">${({aftekenen:vAf,lijsten:vLijst,medewerkers:vMw,controle:vCtl,export:vEx})[v]()}</main>`;
+  if(v==='controle'&&(!S.ctl||S.ctl.week!==S.week)&&!S.ctlBusy)loadCtl();
 }
 
 function vAf(){
-  const ls_=S.data.lijsten.filter(l=>!S.mine||!l.medewerker_id||l.medewerker_id===S.me.id);
+  const zichtbaar=S.data.lijsten.filter(l=>!S.mine||!l.medewerker_id||l.medewerker_id===S.me.id);
+  const gs=perGroep(zichtbaar,S.data.groepen);
+  if(S.grp&&!gs.some(x=>(x.g?.id||'none')===S.grp))S.grp='';
+  const ls_=S.grp?zichtbaar.filter(l=>(gs.find(x=>(x.g?.id||'none')===S.grp)?.l||[]).includes(l)):zichtbaar;
+  const chips=gs.length>1?`<div class="chips"><button data-act="grp" data-id="" class="${S.grp?'':'on'}">Alle</button>${gs.map(x=>`<button data-act="grp" data-id="${esc(x.g?.id||'none')}" class="${S.grp===(x.g?.id||'none')?'on':''}">${x.g?esc(x.g.naam):'Zonder groep'}</button>`).join('')}</div>`:'';
   let tot=0,done=0;
   ls_.forEach(l=>l.taken.forEach(t=>{tot++;if(AF.has(key(l.id,t.id,per(l))))done++}));
   const isToday=S.date===today();
@@ -249,9 +290,9 @@ function vAf(){
     <button class="btn sq" data-act="day" data-n="1" aria-label="Volgende dag" ${isToday?'disabled':''}>›</button>
     ${isToday?'':'<button class="btn" data-act="today">Vandaag</button>'}
     <label class="chip"><input type="checkbox" id="mine" ${S.mine?'checked':''}> Alleen mijn lijsten</label></div>
-    <div class="sum"><div><b class="acc">${tot?Math.round(done/tot*100):0}%</b><span>afgetekend</span></div><div><b>${done}</b><span>klaar</span></div><div><b>${tot-done}</b><span>open</span></div></div>`;
+    ${chips}<div class="sum"><div><b class="acc">${tot?Math.round(done/tot*100):0}%</b><span>afgetekend</span></div><div><b>${done}</b><span>klaar</span></div><div><b>${tot-done}</b><span>open</span></div></div>`;
   if(!ls_.length)return head+`<p class="empty">${S.data.lijsten.length?'Er zijn geen lijsten aan jou gekoppeld. Zet het filter uit om alles te zien.':isAdmin()?'Nog geen lijsten. Maak je eerste lijst aan onder Lijsten.':'Er zijn nog geen lijsten.'}</p>`;
-  return head+'<div class="grid">'+ls_.map(l=>{
+  return head+secties(ls_,S.grp?[]:S.data.groepen,l=>{
     const p=per(l);const n=l.taken.filter(t=>AF.has(key(l.id,t.id,p))).length;
     return `<section class="card${n&&n===l.taken.length?' full':''}"><h3>${esc(l.naam)}</h3>
     <p class="meta">${l.categorie?esc(l.categorie)+' · ':''}${l.frequentie==='wekelijks'?'Wekelijks, week '+weekNr(S.date):'Dagelijks'} · ${l.medewerker_id?esc(empName(l.medewerker_id)||'onbekend'):'Iedereen'} · ${n}/${l.taken.length}</p>
@@ -259,16 +300,17 @@ function vAf(){
     ${l.taken.map(t=>{const k=key(l.id,t.id,p),a=AF.get(k);
       return `<button class="task${a?' done':''}${S.busy.has(k)?' busy':''}" data-act="tick" data-l="${esc(l.id)}" data-t="${esc(t.id)}"><span class="box"></span><span class="t">${esc(t.tekst)}${a?`<span class="who">${esc(a.naam)} · ${hhmm(a.tijd)}${a.opmerking?` <em>· ${esc(a.opmerking)}</em>`:''}${a.foto?' <em>· foto</em>':''}</span>`:''}</span></button>`}).join('')}
     ${(o=>`<div class="lo">${o?`<p class="lot">${esc(o.tekst)}<span>${esc(o.naam)} · ${hhmm(o.tijd)}</span></p>`:''}<button class="btn ghost" data-act="lijstOpm" data-l="${esc(l.id)}">${o?'Opmerking bewerken':'+ Opmerking bij deze lijst'}</button></div>`)(LO.get(l.id+'|'+p))}
-    </section>`}).join('')+'</div>';
+    </section>`});
 }
 
 function vLijst(){
   const L=S.data.lijsten;
-  return `<div class="bar"><h2>Lijsten</h2><button class="btn pri" data-act="editL">+ Nieuwe lijst</button></div>
-  ${L.length?'<div class="grid">'+L.map(l=>`<section class="card"><h3>${esc(l.naam)}</h3>
-    <p class="meta">${l.categorie?esc(l.categorie)+' · ':''}${l.frequentie==='wekelijks'?'Wekelijks':'Dagelijks'} · ${l.medewerker_id?esc(empName(l.medewerker_id)||'onbekend'):'Iedereen'} · ${l.taken.length} taken</p>
+  return `<div class="bar"><h2>Lijsten</h2><button class="btn" data-act="groepen">Groepen</button><button class="btn pri" data-act="editL">+ Nieuwe lijst</button></div>
+  ${S.data.groepen.length?'':'<p class="note">Tip: maak eerst groepen aan (bijv. Zwembad, IJsbaan, Horeca) met de knop Groepen. Lijsten zonder groep ziet iedereen.</p>'}
+  ${L.length?secties(L,S.data.groepen,l=>`<section class="card"><h3>${esc(l.naam)}</h3>
+    <p class="meta">${l.groep_id?esc(grpNaam(l.groep_id))+' · ':'Geen groep · '}${l.categorie?esc(l.categorie)+' · ':''}${l.frequentie==='wekelijks'?'Wekelijks':'Dagelijks'} · ${l.medewerker_id?esc(empName(l.medewerker_id)||'onbekend'):'Iedereen'} · ${l.taken.length} taken</p>
     ${l.taken.slice(0,4).map(t=>`<div class="row"><span class="t">${esc(t.tekst)}</span></div>`).join('')}${l.taken.length>4?`<div class="row"><small>en nog ${l.taken.length-4}…</small></div>`:''}
-    <div class="acts"><button class="btn ghost l" data-act="delL" data-id="${esc(l.id)}">Verwijderen</button><button class="btn" data-act="editL" data-id="${esc(l.id)}">Bewerken</button></div></section>`).join('')+'</div>'
+    <div class="acts"><button class="btn ghost l" data-act="delL" data-id="${esc(l.id)}">Verwijderen</button><button class="btn" data-act="editL" data-id="${esc(l.id)}">Bewerken</button></div></section>`)
   :'<p class="empty">Nog geen lijsten. Maak er een aan met de knop hierboven.</p>'}`;
 }
 
@@ -278,13 +320,13 @@ function vMw(){
   <p class="note">Medewerkers loggen in met voornaam, achternaam en een pincode van 6 cijfers. Geef de pincode persoonlijk door.</p>
   <div class="card">${M.map(m=>{const k=S.data.lijsten.filter(l=>l.medewerker_id===m.id).map(l=>l.naam);
     return `<div class="row"><span class="t"><b>${esc(m.voornaam+' '+m.achternaam)}</b>${m.rol==='beheerder'?'<span class="tag">beheerder</span>':''}${m.geblokkeerd?'<span class="tag red">geblokkeerd</span>':''}
-    <small>${k.length?'Gekoppeld aan: '+esc(k.join(', ')):'Niet gekoppeld aan een lijst'}</small></span>
+    <small>${m.rol==='beheerder'?'Ziet alle lijsten':m.groepen.length?'Groep: '+esc(m.groepen.map(grpNaam).filter(Boolean).join(', ')):'Geen groep: ziet alleen lijsten zonder groep'}${k.length?' · gekoppeld aan: '+esc(k.join(', ')):''}</small></span>
     <button class="btn" data-act="editM" data-id="${esc(m.id)}">Bewerken</button>${m.id!==S.me.id?`<button class="btn ghost" data-act="delM" data-id="${esc(m.id)}">Verwijderen</button>`:''}</div>`}).join('')}</div>`;
 }
 
 function vEx(){
   return `<div class="bar"><h2>Export</h2></div>
-  <div class="card"><p style="margin:0">Kies een periode. Je krijgt een CSV-bestand dat direct opent in Excel, met per taak of, door wie en hoe laat hij is afgetekend, plus de opmerkingen. Foto's bekijk je in de app.</p>
+  <div class="card"><p style="margin:0">Kies een periode. Je krijgt een CSV-bestand dat direct opent in Excel, met per taak of, door wie en hoe laat hij is afgetekend, plus de opmerkingen en de weekcontrole. Foto's bekijk je in de app.</p>
   <div class="bar" style="margin:14px 0 0"><label style="margin:0">Van<br><input type="date" id="exF" value="${S.exFrom}" max="${today()}"></label>
   <label style="margin:0">Tot en met<br><input type="date" id="exT" value="${S.exTo}" max="${today()}"></label>
   <button class="btn pri" data-act="export" style="align-self:end">Maak export</button></div></div>
@@ -295,13 +337,13 @@ async function doExport(){
   const f=S.exFrom,t=S.exTo;if(!f||!t||f>t){toast('Kies een geldige periode');return}
   $('#exOut').innerHTML='<p class="empty">Gegevens ophalen…</p>';
   let d;try{d=await api('wl_export',{p_van:f,p_tot:t})}catch(e){$('#exOut').innerHTML='';toast(msg(e));return}
-  const A=new Map(d.aftekeningen.map(a=>[key(a.lijst_id,a.taak_id,a.periode),a])),O=new Map((d.lijstopmerkingen||[]).map(o=>[o.lijst_id+'|'+o.periode,o]));
-  const rows=[['Datum','Week','Lijst','Soort','Frequentie','Taak','Status','Afgetekend door','Tijd','Opmerking','Foto','Opmerking bij lijst']],stat=[];
+  const A=new Map(d.aftekeningen.map(a=>[key(a.lijst_id,a.taak_id,a.periode),a])),O=new Map((d.lijstopmerkingen||[]).map(o=>[o.lijst_id+'|'+o.periode,o])),C=new Map((d.controles||[]).map(c=>[c.lijst_id+'|'+c.week,c])),G=new Map((d.groepen||[]).map(g=>[g.id,g.naam]));
+  const rows=[['Datum','Week','Groep','Lijst','Soort','Frequentie','Taak','Status','Afgetekend door','Tijd','Opmerking','Foto','Opmerking bij lijst','Controle','Gecontroleerd door','Opmerking controle']],stat=[];
   for(const l of d.lijsten){
     const ps=[];for(let x=f;x<=t;x=addDays(x,1)){const p=l.frequentie==='wekelijks'?monday(x):x;if(!ps.includes(p))ps.push(p)}
     let tot=0,ok=0;
     for(const p of ps)for(const tk of l.taken){const a=A.get(key(l.id,tk.id,p));tot++;if(a)ok++;
-      rows.push([nlShort(p),weekNr(p),l.naam,l.categorie,l.frequentie==='wekelijks'?'Wekelijks':'Dagelijks',tk.tekst,a?'Afgetekend':'Open',a?.naam||'',a?hhmm(a.tijd):'',a?.opmerking||'',a?.foto?'Ja':'',(o=>o?o.tekst+' ('+o.naam+')':'')(O.get(l.id+'|'+p))])}
+      rows.push([nlShort(p),weekNr(p),G.get(l.groep_id)||'',l.naam,l.categorie,l.frequentie==='wekelijks'?'Wekelijks':'Dagelijks',tk.tekst,a?'Afgetekend':'Open',a?.naam||'',a?hhmm(a.tijd):'',a?.opmerking||'',a?.foto?'Ja':'',(o=>o?o.tekst+' ('+o.naam+')':'')(O.get(l.id+'|'+p)),...(c=>c?[c.status==='akkoord'?'Akkoord':'Niet akkoord',c.naam,c.opmerking||'']:['','',''])(C.get(l.id+'|'+monday(p)))])}
     stat.push({l,tot,ok});
   }
   const cell=v=>{v=String(v);return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
@@ -314,6 +356,96 @@ async function doExport(){
 function download(){
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([S.csv],{type:'text/csv;charset=utf-8'}));
   a.download=`werklijsten_${S.exFrom}_${S.exTo}.csv`;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+}
+
+// ---------- Controle (beheerders) ----------
+async function loadCtl(){
+  S.ctlBusy=true;const w=S.week;
+  try{const d=await api('wl_controle_data',{p_week:w});if(w===S.week){S.ctl=d;S.ctl.week=w}}
+  catch(e){toast(msg(e))}
+  S.ctlBusy=false;if(S.view==='controle')render();
+}
+// Wat er voor een lijst in deze week verwacht werd en wat er is gedaan
+function ctlStats(l,d){
+  const w=d.week,t=d.vandaag;
+  const ps=l.frequentie==='wekelijks'?(w<=t?[w]:[]):[0,1,2,3,4,5,6].map(i=>addDays(w,i)).filter(x=>x<=t);
+  const A=d.aftekeningen.filter(a=>a.lijst_id===l.id);
+  const dagen=ps.map(p=>{const af=A.filter(a=>a.periode===p&&l.taken.some(x=>x.id===a.taak_id));
+    return {p,af,open:l.taken.filter(x=>!af.some(a=>a.taak_id===x.id)),lo:d.lijstopmerkingen.find(o=>o.lijst_id===l.id&&o.periode===p)}});
+  const tot=ps.length*l.taken.length,ok=dagen.reduce((n,x)=>n+x.af.length,0);
+  return {dagen,tot,ok,pc:tot?Math.round(ok/tot*100):0,
+    opm:dagen.reduce((n,x)=>n+x.af.filter(a=>a.opmerking).length+(x.lo?1:0),0),
+    fotos:dagen.reduce((n,x)=>n+x.af.filter(a=>a.foto).length,0),
+    c:d.controles.find(c=>c.lijst_id===l.id)};
+}
+const pill=c=>c?`<span class="pill ${c.status==='akkoord'?'ok':'no'}">${c.status==='akkoord'?'Akkoord':'Niet akkoord'}</span>`:'<span class="pill">Te controleren</span>';
+function vCtl(){
+  const w=S.week,cur=monday(today());
+  const head=`<div class="bar"><h2>Controle · week ${weekNr(w)}</h2>
+    <button class="btn sq" data-act="week" data-n="-7" aria-label="Vorige week">‹</button>
+    <span class="chip">${esc(parse(w).toLocaleDateString('nl-NL',{day:'numeric',month:'short'}))} – ${esc(parse(addDays(w,6)).toLocaleDateString('nl-NL',{day:'numeric',month:'short'}))}</span>
+    <button class="btn sq" data-act="week" data-n="7" aria-label="Volgende week" ${w>=cur?'disabled':''}>›</button>
+    ${w!==cur?'<button class="btn" data-act="week" data-n="0">Deze week</button>':''}</div>`;
+  const d=S.ctl;
+  if(!d||d.week!==w)return head+'<p class="empty">Gegevens ophalen…</p>';
+  if(!d.lijsten.length)return head+'<p class="empty">Er zijn nog geen lijsten om te controleren.</p>';
+  const st=new Map(d.lijsten.map(l=>[l.id,ctlStats(l,d)]));
+  const all=[...st.values()],gec=all.filter(x=>x.c).length,nok=all.filter(x=>x.c?.status==='niet_akkoord').length;
+  const tot=all.reduce((n,x)=>n+x.tot,0),ok=all.reduce((n,x)=>n+x.ok,0);
+  return head+`<div class="sum"><div><b class="acc">${gec}/${all.length}</b><span>gecontroleerd</span></div><div><b>${tot?Math.round(ok/tot*100):0}%</b><span>afgetekend</span></div><div><b>${nok}</b><span>niet akkoord</span></div></div>`
+  +secties(d.lijsten,d.groepen,l=>{const x=st.get(l.id);
+    return `<section class="card"><div class="ctlh"><h3>${esc(l.naam)}</h3>${pill(x.c)}</div>
+    <p class="meta">${l.frequentie==='wekelijks'?'Wekelijks':'Dagelijks'} · ${x.ok} van ${x.tot} taken${x.tot?'':' (nog niets te doen)'}</p>
+    <div class="prog"><i style="width:${x.pc}%"></i></div>
+    <div class="facts"><span><b>${x.pc}%</b> gedaan</span><span><b>${x.tot-x.ok}</b> open</span><span><b>${x.opm}</b> ${x.opm===1?'opmerking':'opmerkingen'}</span><span><b>${x.fotos}</b> ${x.fotos===1?'foto':"foto's"}</span></div>
+    ${x.c?`<p class="lot">${x.c.opmerking?esc(x.c.opmerking):'Geen opmerking'}<span>Gecontroleerd door ${esc(x.c.naam)} · ${esc(new Date(x.c.tijd).toLocaleDateString('nl-NL'))} ${hhmm(x.c.tijd)}</span></p>`:''}
+    <div class="acts" style="margin-top:8px"><button class="btn ${x.c?'':'pri'}" data-act="ctl" data-l="${esc(l.id)}">${x.c?'Bekijken of wijzigen':'Bekijken en controleren'}</button></div></section>`});
+}
+function ctlDetail(lid){
+  const d=S.ctl,l=d?.lijsten.find(x=>x.id===lid);if(!l)return;
+  const x=ctlStats(l,d),tn=id=>l.taken.find(t=>t.id===id)?.tekst||'';
+  dialog(`<form id="cf"><h3>${esc(l.naam)}</h3><p class="meta">Week ${weekNr(d.week)} · ${x.ok} van ${x.tot} taken afgetekend (${x.pc}%)</p>
+    ${x.dagen.length?x.dagen.map(g=>`<div class="dag"><div class="dh"><span>${l.frequentie==='wekelijks'?'Hele week':esc(DAG[(parse(g.p).getDay()+6)%7]+' '+parse(g.p).getDate()+' '+parse(g.p).toLocaleDateString('nl-NL',{month:'short'}))}</span><span>${g.af.length}/${l.taken.length}</span></div>
+      ${g.open.length?`<small>Open: ${esc(g.open.map(t=>t.tekst).join(', '))}</small>`:'<small>Alles afgetekend</small>'}
+      ${g.af.filter(a=>a.opmerking).map(a=>`<div class="n">${esc(tn(a.taak_id))}: <em>${esc(a.opmerking)}</em> <small style="display:inline">(${esc(a.naam)})</small></div>`).join('')}
+      ${g.lo?`<div class="n">Opmerking bij lijst: <em>${esc(g.lo.tekst)}</em> <small style="display:inline">(${esc(g.lo.naam)})</small></div>`:''}
+      ${g.af.filter(a=>a.foto).map(a=>`<button type="button" class="btn ghost fb" data-foto="${esc(a.lijst_id+'|'+a.taak_id+'|'+a.periode)}">Foto: ${esc(tn(a.taak_id))}</button>`).join('')}
+    </div>`).join(''):'<p class="note">In deze week hoefde voor deze lijst nog niets te gebeuren.</p>'}
+    <label style="margin-top:18px">Jouw controle</label>
+    <div class="seg"><label><input type="radio" name="cs" value="akkoord" ${x.c?.status==='akkoord'?'checked':''}> Akkoord</label><label><input type="radio" name="cs" value="niet_akkoord" ${x.c?.status==='niet_akkoord'?'checked':''}> Niet akkoord</label></div>
+    <label for="cO">Opmerking (niet verplicht)</label><textarea class="f" id="cO" maxlength="1000" style="min-height:90px" placeholder="Bijv. douches niet goed ontkalkt, volgende week extra aandacht">${esc(x.c?.opmerking||'')}</textarea>
+    ${x.c?`<p class="note" style="margin:8px 0 0">Laatst gecontroleerd door ${esc(x.c.naam)} op ${esc(new Date(x.c.tijd).toLocaleDateString('nl-NL'))} om ${hhmm(x.c.tijd)}.</p>`:''}
+    <p class="err" id="cE"></p>
+    <div class="acts">${x.c?'<button type="button" class="btn ghost l" id="cDel">Controle verwijderen</button>':''}<button class="btn" type="button" data-act="close">Annuleren</button><button class="btn pri">Opslaan</button></div></form>`);
+  $('#cf').addEventListener('click',async ev=>{const b=ev.target.closest('[data-foto]');if(!b)return;
+    if(b.nextElementSibling?.tagName==='IMG'){b.nextElementSibling.remove();return}
+    const [li,ta,pe]=b.dataset.foto.split('|');b.classList.add('busy');
+    try{const src=await api('wl_foto',{p_lijst:li,p_taak:ta,p_periode:pe});if(src){const im=document.createElement('img');im.alt='Foto';im.src=src;im.style.cssText='display:block;max-width:100%;max-height:45vh;border-radius:12px;margin-top:8px';b.after(im)}}
+    catch(e){toast(msg(e))}b.classList.remove('busy')});
+  const save=async status=>{try{await api('wl_controle_opslaan',{p_lijst:l.id,p_week:d.week,p_status:status,p_opmerking:$('#cO').value});closeD();toast(status?'Controle opgeslagen':'Controle verwijderd');loadCtl()}catch(e){$('#cE').textContent=msg(e)}};
+  $('#cf').addEventListener('change',()=>{$('#cE').textContent=''});
+  $('#cf').onsubmit=ev=>{ev.preventDefault();const r=document.querySelector('input[name=cs]:checked');if(!r){$('#cE').textContent='Kies akkoord of niet akkoord.';return}save(r.value)};
+  if($('#cDel'))$('#cDel').onclick=()=>save(null);
+}
+
+// ---------- Groepen (beheerders) ----------
+function groepen(){
+  const G=S.data.groepen;
+  dialog(`<h3>Groepen</h3><p class="meta">Elke lijst hoort bij een groep. Medewerkers zien alleen de lijsten van hun eigen groep(en).</p>
+    <div>${G.length?G.map(g=>`<div class="row"><span class="t"><b>${esc(g.naam)}</b>${g.alles?'<span class="tag">ziet alles</span>':''}<small>${S.data.lijsten.filter(l=>l.groep_id===g.id).length} lijsten · ${S.data.medewerkers.filter(m=>m.groepen.includes(g.id)).length} medewerkers</small></span>
+      <button class="btn" data-act="editG" data-id="${esc(g.id)}">Bewerken</button></div>`).join(''):'<p class="note" style="margin:8px 0">Nog geen groepen.</p>'}</div>
+    <div class="acts"><button class="btn" data-act="close">Sluiten</button><button class="btn pri" data-act="editG">+ Nieuwe groep</button></div>`);
+}
+function editG(id){
+  const g=S.data.groepen.find(x=>x.id===id)||{naam:'',alles:false,volgorde:S.data.groepen.length+1};
+  dialog(`<form id="gf"><h3>${id?'Groep bewerken':'Nieuwe groep'}</h3>
+    <label for="gN">Naam</label><input class="f" id="gN" required value="${esc(g.naam)}" placeholder="Bijv. Zwembad">
+    <label class="chip" style="margin-top:14px;width:100%;height:auto;min-height:44px;padding:8px 14px"><input type="checkbox" id="gA" ${g.alles?'checked':''}> Leden van deze groep zien álle lijsten (bijv. Schoonmaak algemeen)</label>
+    <p class="err" id="gE"></p>
+    <div class="acts">${id?'<button type="button" class="btn ghost l" id="gDel">Verwijderen</button>':''}<button class="btn" type="button" data-act="groepen">Terug</button><button class="btn pri">Opslaan</button></div></form>`);
+  $('#gf').onsubmit=async ev=>{ev.preventDefault();
+    try{await api('wl_groep_opslaan',{p_id:id||null,p_naam:$('#gN').value,p_alles:$('#gA').checked,p_volgorde:g.volgorde});await load(true);toast('Groep opgeslagen');groepen()}catch(e){$('#gE').textContent=msg(e)}};
+  if($('#gDel'))$('#gDel').onclick=()=>ask('Groep verwijderen?',`De lijsten van "${g.naam}" krijgen geen groep meer en zijn dan voor iedereen zichtbaar.`,'Verwijderen',async()=>{try{await api('wl_groep_verwijderen',{p_id:id});await load(true);toast('Groep verwijderd');groepen()}catch(e){toast(msg(e))}});
 }
 
 // ---------- Dialogen ----------
@@ -380,29 +512,31 @@ function lijstOpm(lid){
 }
 
 function editL(id){
-  const l=S.data.lijsten.find(x=>x.id===id)||{naam:'',categorie:'Schoonmaak',frequentie:'dagelijks',medewerker_id:null,taken:[]};
+  const l=S.data.lijsten.find(x=>x.id===id)||{naam:'',categorie:'Schoonmaak',frequentie:'dagelijks',medewerker_id:null,groep_id:S.grp&&S.grp!=='none'?S.grp:null,taken:[]};
   dialog(`<form id="lf"><h3>${id?'Lijst bewerken':'Nieuwe lijst'}</h3>
     <label for="fN">Naam</label><input class="f" id="fN" required value="${esc(l.naam)}" placeholder="Bijv. Schoonmaak kleedkamers">
     <div class="two"><div><label for="fC">Soort</label><input class="f" id="fC" list="cats" value="${esc(l.categorie)}"><datalist id="cats">${CATS.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
     <div><label for="fF">Hoe vaak</label><select class="f" id="fF"><option value="dagelijks">Dagelijks</option><option value="wekelijks">Wekelijks</option></select></div></div>
+    <label for="fG">Groep</label><select class="f" id="fG"><option value="">Geen groep: iedereen ziet deze lijst</option>${S.data.groepen.map(g=>`<option value="${esc(g.id)}">${esc(g.naam)}</option>`).join('')}</select>
     <label for="fM">Gekoppelde medewerker</label><select class="f" id="fM"><option value="">Iedereen</option>${S.data.medewerkers.map(m=>`<option value="${esc(m.id)}">${esc(m.voornaam+' '+m.achternaam)}</option>`).join('')}</select>
     <label for="fT">Taken, één per regel</label><textarea class="f" id="fT" required>${esc(l.taken.map(t=>t.tekst).join('\n'))}</textarea>
     <p class="err" id="fE"></p>
     <div class="acts"><button class="btn" type="button" data-act="close">Annuleren</button><button class="btn pri">Opslaan</button></div></form>`);
-  $('#fF').value=l.frequentie;$('#fM').value=l.medewerker_id||'';
+  $('#fF').value=l.frequentie;$('#fM').value=l.medewerker_id||'';$('#fG').value=l.groep_id||'';
   $('#lf').onsubmit=async ev=>{ev.preventDefault();
     const old=new Map(l.taken.map(t=>[t.tekst,t.id]));
     const taken=[...new Set($('#fT').value.split('\n').map(s=>s.trim()).filter(Boolean))].map(tekst=>({id:old.get(tekst)||uid(),tekst}));
-    try{await api('wl_lijst_opslaan',{p_id:id||null,p_naam:$('#fN').value,p_categorie:$('#fC').value,p_frequentie:$('#fF').value,p_medewerker:$('#fM').value||null,p_taken:taken});
+    try{await api('wl_lijst_opslaan',{p_id:id||null,p_naam:$('#fN').value,p_categorie:$('#fC').value,p_frequentie:$('#fF').value,p_medewerker:$('#fM').value||null,p_taken:taken,p_groep:$('#fG').value||null});
       closeD();toast('Lijst opgeslagen');load(true)}catch(e){$('#fE').textContent=msg(e)}};
 }
 
 function editM(id){
-  const m=S.data.medewerkers.find(x=>x.id===id)||{voornaam:'',achternaam:'',rol:'medewerker'};
+  const m=S.data.medewerkers.find(x=>x.id===id)||{voornaam:'',achternaam:'',rol:'medewerker',groepen:[]};
   dialog(`<form id="mf" autocomplete="off"><h3>${id?'Medewerker bewerken':'Nieuwe medewerker'}</h3>
     <div class="two"><div><label for="mV">Voornaam</label><input class="f" id="mV" required value="${esc(m.voornaam)}"></div>
     <div><label for="mA">Achternaam</label><input class="f" id="mA" required value="${esc(m.achternaam)}"></div></div>
-    <label for="mR">Rol</label><select class="f" id="mR"><option value="medewerker">Medewerker: alleen aftekenen</option><option value="beheerder">Beheerder: ook lijsten, medewerkers en export</option></select>
+    <label for="mR">Rol</label><select class="f" id="mR"><option value="medewerker">Medewerker: alleen aftekenen</option><option value="beheerder">Beheerder: alles, ook controle en export</option></select>
+    ${S.data.groepen.length?`<label>Groepen (toegang tot lijsten)</label><div class="gcheck">${S.data.groepen.map(g=>`<label class="chip"><input type="checkbox" name="mg" value="${esc(g.id)}" ${(m.groepen||[]).includes(g.id)?'checked':''}> ${esc(g.naam)}${g.alles?' (alles)':''}</label>`).join('')}</div><p class="note" style="margin:6px 0 0">Beheerders zien altijd alle lijsten.</p>`:''}
     <label for="mP">${id?'Nieuwe pincode (leeg laten = niet wijzigen)':'Pincode (6 cijfers)'}</label>
     <div style="display:flex;gap:10px"><input class="f pin" id="mP" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" ${id?'':'required'} autocomplete="off"><button class="btn" type="button" id="mG">Maak pincode</button></div>
     ${id&&m.geblokkeerd?'<p class="note" style="margin:8px 0 0">Deze medewerker is geblokkeerd. Een nieuwe pincode heft de blokkade op.</p>':''}
@@ -411,7 +545,7 @@ function editM(id){
   $('#mR').value=m.rol;
   $('#mG').onclick=()=>{const a=new Uint32Array(1);crypto.getRandomValues(a);$('#mP').value=String(a[0]%1000000).padStart(6,'0')};
   $('#mf').onsubmit=async ev=>{ev.preventDefault();const pin=$('#mP').value;
-    try{await api('wl_medewerker_opslaan',{p_id:id||null,p_voornaam:$('#mV').value,p_achternaam:$('#mA').value,p_rol:$('#mR').value,p_pin:pin||null});
+    try{await api('wl_medewerker_opslaan',{p_id:id||null,p_voornaam:$('#mV').value,p_achternaam:$('#mA').value,p_rol:$('#mR').value,p_pin:pin||null,p_groepen:[...document.querySelectorAll('input[name=mg]:checked')].map(x=>x.value)});
       closeD();toast(pin?`Opgeslagen. Pincode: ${pin}. Geef deze persoonlijk door.`:'Opgeslagen');load(true)}catch(e){$('#mE').textContent=msg(e)}};
 }
 
@@ -431,6 +565,11 @@ document.addEventListener('click',ev=>{
   if(a==='close')closeD();
   else if(a==='tick')tick(b.dataset.l,b.dataset.t);
   else if(a==='lijstOpm')lijstOpm(b.dataset.l);
+  else if(a==='grp'){S.grp=id;ls.set('wl-grp',id);render()}
+  else if(a==='groepen')groepen();
+  else if(a==='editG')editG(id);
+  else if(a==='ctl')ctlDetail(b.dataset.l);
+  else if(a==='week'){const n=+b.dataset.n;S.week=n?addDays(S.week,n):monday(today());if(S.week>monday(today()))S.week=monday(today());S.ctl=null;render()}
   else if(a==='day'){S.date=addDays(S.date,+b.dataset.n);if(S.date>today())S.date=today();load()}
   else if(a==='today'){S.date=today();load()}
   else if(a==='logout')logout();
@@ -452,13 +591,13 @@ document.addEventListener('change',ev=>{
   else if(t.id==='exF')S.exFrom=t.value;
   else if(t.id==='exT')S.exTo=t.value;
 });
-addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['aftekenen','lijsten','medewerkers','export'].includes(h)){S.view=h;render()}});
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['aftekenen','lijsten','medewerkers','controle','export'].includes(h)){S.view=h;render()}});
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();S.install=e;if(S.data)render();else if($('#hint'))$('#hint').outerHTML=installHint()});
 
 // ---------- Start ----------
 async function boot(){
   if(!configured)return showConfig();
-  const h=location.hash.slice(1);if(['lijsten','medewerkers','export'].includes(h))S.view=h;
+  const h=location.hash.slice(1);if(['lijsten','medewerkers','controle','export'].includes(h))S.view=h;
   if(S.token){
     if(S.shared&&Date.now()-Number(ls.get('wl-active')||0)>IDLE_MIN*6e4){S.token=null;ls.set('wl-token',null)}
     else{touch();if(!S.data)return load();return}
