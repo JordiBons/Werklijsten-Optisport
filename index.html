@@ -25,12 +25,16 @@ button{cursor:pointer}
 header{background:var(--head);color:var(--headink);padding-top:env(safe-area-inset-top)}
 .wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left)) 0 max(16px,env(safe-area-inset-right))}
 .top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:16px 0 0}
-.top h1{font-size:clamp(26px,5vw,36px);flex:1}
+.top h1{font-size:clamp(22px,6vw,36px);flex:1 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .hb{flex:none}
+@media(max-width:420px){.top{flex-wrap:nowrap;gap:8px}.top h1{font-size:20px}.top .hb{padding:0 10px;font-size:15px;max-width:34vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 .hb{height:44px;padding:0 14px;border-radius:12px;border:1px solid rgb(223 241 247/.35);background:transparent;color:var(--headink);font-weight:500}
 .hb.acc{background:var(--acc);border-color:var(--acc);color:#fff}
 nav{display:flex;gap:4px;overflow-x:auto;padding-top:12px}
 nav a{flex:none;color:var(--headink);text-decoration:none;padding:12px 16px;border-radius:12px 12px 0 0;opacity:.75;font-weight:500}
 nav a.on{background:var(--bg);color:var(--ink);opacity:1}
+nav .k{display:none}
+@media(max-width:560px){nav{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px}nav a{padding:12px 2px;text-align:center;font-size:clamp(13px,4vw,15px)}nav .k{display:inline}nav .l{display:none}}
 main{padding:22px 0 calc(64px + env(safe-area-inset-bottom))}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:18px}
 .bar h2{font-size:clamp(22px,4vw,32px);margin-right:auto}
@@ -218,7 +222,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.token&&
 function render(){
   if(!S.data)return;
   const v=isAdmin()?S.view:'aftekenen';
-  const tabs=[['aftekenen','Aftekenen'],...(isAdmin()?[['lijsten','Lijsten'],['medewerkers','Medewerkers'],['export','Export']]:[])];
+  const tabs=[['aftekenen','Aftekenen'],...(isAdmin()?[['lijsten','Lijsten'],['medewerkers','<span class="l">Medewerkers</span><span class="k">Team</span>'],['export','Export']]:[])];
   $('#app').innerHTML=`<header><div class="wrap"><div class="top"><h1>Werklijsten</h1>
     ${S.install?'<button class="hb" data-act="install">Installeren</button>':''}
     <button class="hb" data-act="account">${esc(S.me.voornaam)}</button><button class="hb acc" data-act="logout">Uitloggen</button></div>
