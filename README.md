@@ -1,5 +1,7 @@
 # Werklijsten
 
+**Open de app:** https://sportboulevard-dordrecht.github.io/Checklist-Sportboulevard/
+
 Een simpele webapp om werkprocessen af te tekenen: schoonmaaklijsten, controlerondes, openen en sluiten, technische controles. Werkt op Android-tablets en -telefoons en op iPhones, en is als app op het beginscherm te zetten.
 
 ## Wat de app doet
