@@ -155,10 +155,10 @@ const today=()=>ymd(new Date());
 const CATS=['Schoonmaak','Controleronde','Technisch','Opening en sluiting','Overig'];
 const IDLE_MIN=5;
 const ls={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}}};
-const MSG={LOGIN_ONJUIST:'Naam of pincode klopt niet.',GEBLOKKEERD:'Te vaak een verkeerde pincode. Probeer het over 15 minuten opnieuw of vraag een beheerder je pincode te resetten.',
+const MSG={LOGIN_ONJUIST:'Naam of pincode klopt niet.',GEBLOKKEERD:'Te vaak een verkeerde pincode. Probeer het over 15 minuten opnieuw of vraag een leidinggevende je pincode te resetten.',
   PIN_ONGELDIG:'De pincode moet uit precies 6 cijfers bestaan.',PIN_ONJUIST:'Je huidige pincode klopt niet.',NAAM_BESTAAT:'Er bestaat al een medewerker met deze naam.',
   NAAM_LEEG:'Vul een voornaam en achternaam in.',GEEN_RECHT:'Dit mag je niet doen.',TOEKOMST:'Je kunt niet vooruit aftekenen.',ONBEKENDE_TAAK:'Deze taak bestaat niet meer. Vernieuw de pagina.',
-  EIGEN_ROL:'Je kunt jezelf geen medewerker maken.',EIGEN_ACCOUNT:'Je kunt jezelf niet verwijderen.',AL_INGERICHT:'De app is al ingericht. Log in.',LIJST_ONVOLLEDIG:'Geef de lijst een naam en minstens één taak.',
+  EIGEN_ROL:'Je kunt je eigen rol niet wijzigen.',EIGEN_ACCOUNT:'Je kunt jezelf niet verwijderen.',AL_INGERICHT:'De app is al ingericht. Log in.',LIJST_ONVOLLEDIG:'Geef de lijst een naam en minstens één taak.',
   PERIODE_ONGELDIG:'Kies een periode van maximaal een jaar.',FOTO_ONGELDIG:'Deze foto kan niet worden opgeslagen. Probeer een andere foto.',OFFLINE:'Geen verbinding. Controleer het internet en probeer opnieuw.',NIET_GEVONDEN:'Niet gevonden. Vernieuw de pagina.',GROEP_BESTAAT:'Er bestaat al een groep met deze naam.',STATUS_ONGELDIG:'Kies akkoord of niet akkoord.'};
 const msg=e=>MSG[e?.message]||'Er ging iets mis. Probeer het opnieuw.';
 
@@ -183,7 +183,16 @@ const S={token:ls.get('wl-token'),me:null,shared:ls.get('wl-shared')!=='0',data:
   grp:ls.get('wl-grp')||'',week:monday(today()),ctl:null,ctlBusy:false};
 
 function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,3500)}
-const isAdmin=()=>S.me?.rol==='beheerder';
+const isAdmin=()=>S.me?.rol==='beheerder'||S.me?.rol==='hoofdbeheerder';
+const isHoofd=()=>S.me?.rol==='hoofdbeheerder';
+const ROL={hoofdbeheerder:'Hoofdbeheerder',beheerder:'Leidinggevende',medewerker:'Medewerker'};
+// Groepen waarin ik lijsten en medewerkers mag beheren; alle=true betekent ook 'geen groep'
+function mijnGroepen(){
+  const G=S.data?.groepen||[];if(isHoofd())return{alle:true,g:G};
+  const ids=S.data?.medewerkers.find(m=>m.id===S.me.id)?.groepen||[];
+  const alle=G.some(g=>g.alles&&ids.includes(g.id));
+  return{alle,g:alle?G:G.filter(g=>ids.includes(g.id))};
+}
 const empName=id=>{const e=S.data?.medewerkers.find(x=>x.id===id);return e?e.voornaam+' '+e.achternaam:''};
 const per=l=>l.frequentie==='wekelijks'?monday(S.date):S.date;
 const key=(l,t,p)=>l+'|'+t+'|'+p;
@@ -214,7 +223,7 @@ function installHint(){
 function showConfig(){gate(`<h1>Werklijsten</h1><div class="card"><h3>Nog niet gekoppeld</h3><p>Vul in <b>config.js</b> de Project URL en de anon/publishable key van je Supabase-project in.</p></div>`)}
 
 function showLogin(setup){
-  gate(`<h1>Werklijsten</h1><p class="sub">${setup?'Welkom! Maak eerst je eigen beheerdersaccount aan.':'Log in met je naam en pincode.'}</p>
+  gate(`<h1>Werklijsten</h1><p class="sub">${setup?'Welkom! Maak eerst je eigen hoofdbeheerdersaccount aan.':'Log in met je naam en pincode.'}</p>
   <form class="card" id="loginF" autocomplete="off">
     <div class="two"><div><label for="lV">Voornaam</label><input class="f" id="lV" required autocapitalize="words"></div>
     <div><label for="lA">Achternaam</label><input class="f" id="lA" required autocapitalize="words"></div></div>
@@ -305,12 +314,12 @@ function vAf(){
 
 function vLijst(){
   const L=S.data.lijsten;
-  return `<div class="bar"><h2>Lijsten</h2><button class="btn" data-act="groepen">Groepen</button><button class="btn pri" data-act="editL">+ Nieuwe lijst</button></div>
-  ${S.data.groepen.length?'':'<p class="note">Tip: maak eerst groepen aan (bijv. Zwembad, IJsbaan, Horeca) met de knop Groepen. Lijsten zonder groep ziet iedereen.</p>'}
+  return `<div class="bar"><h2>Lijsten</h2>${isHoofd()?'<button class="btn" data-act="groepen">Groepen</button>':''}<button class="btn pri" data-act="editL">+ Nieuwe lijst</button></div>
+  ${S.data.groepen.length||!isHoofd()?'':'<p class="note">Tip: maak eerst groepen aan (bijv. Zwembad, IJsbaan, Horeca) met de knop Groepen. Lijsten zonder groep ziet iedereen.</p>'}
   ${L.length?secties(L,S.data.groepen,l=>`<section class="card"><h3>${esc(l.naam)}</h3>
     <p class="meta">${l.groep_id?esc(grpNaam(l.groep_id))+' · ':'Geen groep · '}${l.categorie?esc(l.categorie)+' · ':''}${l.frequentie==='wekelijks'?'Wekelijks':'Dagelijks'} · ${l.medewerker_id?esc(empName(l.medewerker_id)||'onbekend'):'Iedereen'} · ${l.taken.length} taken</p>
     ${l.taken.slice(0,4).map(t=>`<div class="row"><span class="t">${esc(t.tekst)}</span></div>`).join('')}${l.taken.length>4?`<div class="row"><small>en nog ${l.taken.length-4}…</small></div>`:''}
-    <div class="acts"><button class="btn ghost l" data-act="delL" data-id="${esc(l.id)}">Verwijderen</button><button class="btn" data-act="editL" data-id="${esc(l.id)}">Bewerken</button></div></section>`)
+    <div class="acts">${isHoofd()?`<button class="btn ghost l" data-act="delL" data-id="${esc(l.id)}">Verwijderen</button>`:''}<button class="btn" data-act="editL" data-id="${esc(l.id)}">Bewerken</button></div></section>`)
   :'<p class="empty">Nog geen lijsten. Maak er een aan met de knop hierboven.</p>'}`;
 }
 
@@ -319,9 +328,9 @@ function vMw(){
   return `<div class="bar"><h2>Medewerkers</h2><button class="btn pri" data-act="editM">+ Medewerker</button></div>
   <p class="note">Medewerkers loggen in met voornaam, achternaam en een pincode van 6 cijfers. Geef de pincode persoonlijk door.</p>
   <div class="card">${M.map(m=>{const k=S.data.lijsten.filter(l=>l.medewerker_id===m.id).map(l=>l.naam);
-    return `<div class="row"><span class="t"><b>${esc(m.voornaam+' '+m.achternaam)}</b>${m.rol==='beheerder'?'<span class="tag">beheerder</span>':''}${m.geblokkeerd?'<span class="tag red">geblokkeerd</span>':''}
-    <small>${m.rol==='beheerder'?'Ziet alle lijsten':m.groepen.length?'Groep: '+esc(m.groepen.map(grpNaam).filter(Boolean).join(', ')):'Geen groep: ziet alleen lijsten zonder groep'}${k.length?' · gekoppeld aan: '+esc(k.join(', ')):''}</small></span>
-    <button class="btn" data-act="editM" data-id="${esc(m.id)}">Bewerken</button>${m.id!==S.me.id?`<button class="btn ghost" data-act="delM" data-id="${esc(m.id)}">Verwijderen</button>`:''}</div>`}).join('')}</div>`;
+    return `<div class="row"><span class="t"><b>${esc(m.voornaam+' '+m.achternaam)}</b>${m.rol!=='medewerker'?`<span class="tag">${ROL[m.rol].toLowerCase()}</span>`:''}${m.geblokkeerd?'<span class="tag red">geblokkeerd</span>':''}
+    <small>${m.rol==='hoofdbeheerder'?'Ziet alle lijsten':m.groepen.length?'Groep: '+esc(m.groepen.map(grpNaam).filter(Boolean).join(', ')):'Geen groep: ziet alleen lijsten zonder groep'}${k.length?' · gekoppeld aan: '+esc(k.join(', ')):''}</small></span>
+    ${isHoofd()||m.rol==='medewerker'?`<button class="btn" data-act="editM" data-id="${esc(m.id)}">Bewerken</button>`:''}${m.id!==S.me.id&&(isHoofd()||m.rol==='medewerker')?`<button class="btn ghost" data-act="delM" data-id="${esc(m.id)}">Verwijderen</button>`:''}</div>`}).join('')}</div>`;
 }
 
 function vEx(){
@@ -512,12 +521,13 @@ function lijstOpm(lid){
 }
 
 function editL(id){
-  const l=S.data.lijsten.find(x=>x.id===id)||{naam:'',categorie:'Schoonmaak',frequentie:'dagelijks',medewerker_id:null,groep_id:S.grp&&S.grp!=='none'?S.grp:null,taken:[]};
+  const mg=mijnGroepen();
+  const l=S.data.lijsten.find(x=>x.id===id)||{naam:'',categorie:'Schoonmaak',frequentie:'dagelijks',medewerker_id:null,groep_id:S.grp&&S.grp!=='none'?S.grp:(mg.alle?null:mg.g[0]?.id||null),taken:[]};
   dialog(`<form id="lf"><h3>${id?'Lijst bewerken':'Nieuwe lijst'}</h3>
     <label for="fN">Naam</label><input class="f" id="fN" required value="${esc(l.naam)}" placeholder="Bijv. Schoonmaak kleedkamers">
     <div class="two"><div><label for="fC">Soort</label><input class="f" id="fC" list="cats" value="${esc(l.categorie)}"><datalist id="cats">${CATS.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
     <div><label for="fF">Hoe vaak</label><select class="f" id="fF"><option value="dagelijks">Dagelijks</option><option value="wekelijks">Wekelijks</option></select></div></div>
-    <label for="fG">Groep</label><select class="f" id="fG"><option value="">Geen groep: iedereen ziet deze lijst</option>${S.data.groepen.map(g=>`<option value="${esc(g.id)}">${esc(g.naam)}</option>`).join('')}</select>
+    <label for="fG">Groep</label><select class="f" id="fG">${mg.alle?'<option value="">Geen groep: iedereen ziet deze lijst</option>':''}${mg.g.map(g=>`<option value="${esc(g.id)}">${esc(g.naam)}</option>`).join('')}</select>
     <label for="fM">Gekoppelde medewerker</label><select class="f" id="fM"><option value="">Iedereen</option>${S.data.medewerkers.map(m=>`<option value="${esc(m.id)}">${esc(m.voornaam+' '+m.achternaam)}</option>`).join('')}</select>
     <label for="fT">Taken, één per regel</label><textarea class="f" id="fT" required>${esc(l.taken.map(t=>t.tekst).join('\n'))}</textarea>
     <p class="err" id="fE"></p>
@@ -531,12 +541,12 @@ function editL(id){
 }
 
 function editM(id){
-  const m=S.data.medewerkers.find(x=>x.id===id)||{voornaam:'',achternaam:'',rol:'medewerker',groepen:[]};
+  const m=S.data.medewerkers.find(x=>x.id===id)||{voornaam:'',achternaam:'',rol:'medewerker',groepen:[]},mg=mijnGroepen();
   dialog(`<form id="mf" autocomplete="off"><h3>${id?'Medewerker bewerken':'Nieuwe medewerker'}</h3>
     <div class="two"><div><label for="mV">Voornaam</label><input class="f" id="mV" required value="${esc(m.voornaam)}"></div>
     <div><label for="mA">Achternaam</label><input class="f" id="mA" required value="${esc(m.achternaam)}"></div></div>
-    <label for="mR">Rol</label><select class="f" id="mR"><option value="medewerker">Medewerker: alleen aftekenen</option><option value="beheerder">Beheerder: alles, ook controle en export</option></select>
-    ${S.data.groepen.length?`<label>Groepen (toegang tot lijsten)</label><div class="gcheck">${S.data.groepen.map(g=>`<label class="chip"><input type="checkbox" name="mg" value="${esc(g.id)}" ${(m.groepen||[]).includes(g.id)?'checked':''}> ${esc(g.naam)}${g.alles?' (alles)':''}</label>`).join('')}</div><p class="note" style="margin:6px 0 0">Beheerders zien altijd alle lijsten.</p>`:''}
+    ${isHoofd()?`<label for="mR">Rol</label><select class="f" id="mR"><option value="medewerker">Medewerker: alleen aftekenen</option><option value="beheerder">Leidinggevende: controle, export, lijsten en medewerkers van eigen groep(en)</option><option value="hoofdbeheerder">Hoofdbeheerder: alles</option></select>`:'<input type="hidden" id="mR" value="medewerker">'}
+    ${mg.g.length?`<label>Groepen (toegang tot lijsten)</label><div class="gcheck">${mg.g.map(g=>`<label class="chip"><input type="checkbox" name="mg" value="${esc(g.id)}" ${(m.groepen||[]).includes(g.id)?'checked':''}> ${esc(g.naam)}${g.alles?' (alles)':''}</label>`).join('')}</div><p class="note" style="margin:6px 0 0">Hoofdbeheerders zien altijd alle lijsten. Leidinggevenden zien de lijsten van hun eigen groep(en).</p>`:''}
     <label for="mP">${id?'Nieuwe pincode (leeg laten = niet wijzigen)':'Pincode (6 cijfers)'}</label>
     <div style="display:flex;gap:10px"><input class="f pin" id="mP" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" ${id?'':'required'} autocomplete="off"><button class="btn" type="button" id="mG">Maak pincode</button></div>
     ${id&&m.geblokkeerd?'<p class="note" style="margin:8px 0 0">Deze medewerker is geblokkeerd. Een nieuwe pincode heft de blokkade op.</p>':''}
@@ -550,7 +560,7 @@ function editM(id){
 }
 
 function account(){
-  dialog(`<form id="af" autocomplete="off"><h3>${esc(S.me.naam)}</h3><p class="meta">${S.me.rol==='beheerder'?'Beheerder':'Medewerker'}${S.shared?' · gedeeld apparaat, automatisch uitloggen na '+IDLE_MIN+' minuten':''}</p>
+  dialog(`<form id="af" autocomplete="off"><h3>${esc(S.me.naam)}</h3><p class="meta">${ROL[S.me.rol]||'Medewerker'}${S.shared?' · gedeeld apparaat, automatisch uitloggen na '+IDLE_MIN+' minuten':''}</p>
     <label for="aO">Huidige pincode</label><input class="f pin" id="aO" type="password" inputmode="numeric" maxlength="6" required>
     <label for="aN">Nieuwe pincode (6 cijfers)</label><input class="f pin" id="aN" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required>
     <p class="err" id="aE"></p>

@@ -13,9 +13,10 @@ Een simpele webapp om werkprocessen af te tekenen: schoonmaaklijsten, controlero
 - **Foto per taak**: tik op een afgetekende taak en kies *Foto toevoegen*. De foto wordt automatisch verkleind (meestal 50–150 KB). Niet verplicht. Trek je de aftekening in, dan verdwijnt de foto ook.
 - **Twee rollen**:
   - *Medewerker*: aftekenen, en de eigen aftekeningen intrekken of van een opmerking voorzien.
-  - *Beheerder*: daarnaast lijsten en medewerkers beheren, pincodes resetten en exporteren.
-- **Groepen** (bijv. Zwembad, Schoonmaak algemeen, IJsbaan, Horeca): koppel een lijst aan een groep via *Lijsten*, en geef medewerkers toegang via *Team* → medewerker aanpassen. Medewerkers zien alleen de lijsten van hun groep(en) plus lijsten zonder groep. Een groep met *ziet alle lijsten* aangevinkt (Schoonmaak algemeen) ziet alles. Beheerders zien altijd alles.
-- **Controle** (alleen beheerders): per week een overzicht per lijst met % afgetekend, open taken, opmerkingen en foto's. Zet per lijst *Akkoord* of *Niet akkoord* met een opmerking. Het resultaat komt mee in de export.
+  - *Leidinggevende*: daarnaast controle, export, en lijsten en medewerkers beheren binnen de eigen groep(en). Kan alleen medewerkers aanmaken of hun pincode resetten.
+  - *Hoofdbeheerder*: alles, ook groepen, lijsten verwijderen en leidinggevenden en hoofdbeheerders aanwijzen.
+- **Groepen** (bijv. Zwembad, Schoonmaak algemeen, IJsbaan, Horeca): koppel een lijst aan een groep via *Lijsten*, en geef medewerkers toegang via *Team* → medewerker aanpassen. Medewerkers zien alleen de lijsten van hun groep(en) plus lijsten zonder groep. Een groep met *ziet alle lijsten* aangevinkt (Schoonmaak algemeen) ziet alles. Hoofdbeheerders zien altijd alles.
+- **Controle** (hoofdbeheerder en leidinggevenden, voor hun eigen groepen): per week een overzicht per lijst met % afgetekend, open taken, opmerkingen en foto's. Zet per lijst *Akkoord* of *Niet akkoord* met een opmerking. Het resultaat komt mee in de export.
 - **Export** naar CSV voor Excel, over een gekozen periode, met per taak de status, wie hem aftekende, hoe laat, de opmerkingen en of er een foto is. Foto's zelf bekijk je in de app.
 
 ## Online zetten: stap voor stap
@@ -59,7 +60,7 @@ In de repository staat alleen code, geen namen of gegevens. Die staan in Supabas
 
 ### 4. Eerste keer openen
 
-Open de link. Omdat er nog niemand bestaat, vraagt de app om **je eigen beheerdersaccount** aan te maken. Doe dit direct na het online zetten. Daarna:
+Open de link. Omdat er nog niemand bestaat, vraagt de app om **je eigen hoofdbeheerdersaccount** aan te maken. Doe dit direct na het online zetten. Daarna:
 
 1. **Medewerkers**: voeg collega's toe. Met de knop "Maak pincode" genereer je een willekeurige pincode. Geef die persoonlijk door.
 2. **Lijsten**: maak je lijsten aan en koppel ze eventueel aan een medewerker.
@@ -87,3 +88,15 @@ Open de link. Omdat er nog niemand bestaat, vraagt de app om **je eigen beheerde
 | `config.js` | Koppeling met Supabase (hier vul je je gegevens in) |
 | `manifest.webmanifest`, `sw.js`, `icons/` | Maken de app installeerbaar op het beginscherm |
 | `supabase/database.sql` | Database-opzet, één keer plakken in Supabase |
+
+## Pincode vergeten
+
+- **Medewerker**: een leidinggevende of hoofdbeheerder geeft een nieuwe pincode via *Team* → *Bewerken*.
+- **Leidinggevende**: een hoofdbeheerder doet hetzelfde.
+- **Hoofdbeheerder**: een tweede hoofdbeheerder kan je pincode resetten. Daarom is het verstandig om er altijd twee te hebben. Lukt dat niet, open dan in Supabase de *SQL Editor* en voer dit uit (met je eigen naam en een nieuwe pincode van 6 cijfers):
+
+  ```sql
+  update wl_medewerkers
+     set pin_hash = extensions.crypt('123456', extensions.gen_salt('bf')), fouten = 0, geblokkeerd_tot = null
+   where lower(voornaam) = 'voornaam' and lower(achternaam) = 'achternaam' and actief;
+  ```
