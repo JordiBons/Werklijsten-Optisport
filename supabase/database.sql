@@ -58,11 +58,38 @@ create table if not exists public.wl_aftekeningen (
 );
 create index if not exists wl_aftekeningen_periode on public.wl_aftekeningen (periode);
 
+-- Opmerking bij een hele lijst, per dag (of per week bij wekelijkse lijsten)
+create table if not exists public.wl_lijst_opmerkingen (
+  lijst_id       uuid not null references public.wl_lijsten on delete cascade,
+  periode        date not null,
+  tekst          text not null,
+  medewerker_id  uuid references public.wl_medewerkers on delete set null,
+  naam           text not null,
+  tijd           timestamptz not null default now(),
+  primary key (lijst_id, periode)
+);
+create index if not exists wl_lijst_opmerkingen_periode on public.wl_lijst_opmerkingen (periode);
+
+-- Foto bij een afgetekende taak (verkleinde JPEG). Verdwijnt mee als de aftekening wordt ingetrokken.
+create table if not exists public.wl_fotos (
+  lijst_id       uuid not null,
+  taak_id        text not null,
+  periode        date not null,
+  data           text not null,
+  naam           text not null,
+  tijd           timestamptz not null default now(),
+  primary key (lijst_id, taak_id, periode),
+  foreign key (lijst_id, taak_id, periode) references public.wl_aftekeningen on delete cascade
+);
+
 alter table public.wl_medewerkers  enable row level security;
 alter table public.wl_sessies      enable row level security;
 alter table public.wl_lijsten      enable row level security;
 alter table public.wl_aftekeningen enable row level security;
-revoke all on public.wl_medewerkers, public.wl_sessies, public.wl_lijsten, public.wl_aftekeningen from anon, authenticated;
+alter table public.wl_lijst_opmerkingen enable row level security;
+alter table public.wl_fotos enable row level security;
+revoke all on public.wl_medewerkers, public.wl_sessies, public.wl_lijsten, public.wl_aftekeningen,
+              public.wl_lijst_opmerkingen, public.wl_fotos from anon, authenticated;
 
 -- ---------- Hulpfuncties (niet van buitenaf aan te roepen) -------------
 
@@ -203,8 +230,14 @@ begin
         from wl_medewerkers where actief), '[]'),
     'aftekeningen', coalesce((
       select json_agg(json_build_object('lijst_id', lijst_id, 'taak_id', taak_id, 'periode', periode,
-                                        'medewerker_id', medewerker_id, 'naam', naam, 'tijd', tijd, 'opmerking', opmerking))
-        from wl_aftekeningen
+                                        'medewerker_id', a.medewerker_id, 'naam', a.naam, 'tijd', a.tijd, 'opmerking', a.opmerking,
+                                        'foto', exists (select 1 from wl_fotos f where f.lijst_id = a.lijst_id and f.taak_id = a.taak_id and f.periode = a.periode)))
+        from wl_aftekeningen a
+       where a.periode in (p_datum, date_trunc('week', p_datum)::date)), '[]'),
+    'lijstopmerkingen', coalesce((
+      select json_agg(json_build_object('lijst_id', lijst_id, 'periode', periode, 'tekst', tekst,
+                                        'medewerker_id', medewerker_id, 'naam', naam, 'tijd', tijd))
+        from wl_lijst_opmerkingen
        where periode in (p_datum, date_trunc('week', p_datum)::date)), '[]')
   );
 end $$;
@@ -254,6 +287,71 @@ begin
   if not found then
     raise exception 'GEEN_RECHT';
   end if;
+end $$;
+
+-- ---------- Opmerking per lijst --------------------------------------
+
+create or replace function public.wl_lijst_opmerking(p_token text, p_lijst uuid, p_periode date, p_tekst text) returns void
+language plpgsql security definer set search_path = public, extensions as $$
+declare m public.wl_medewerkers;
+begin
+  m := wl_sessie(p_token);
+  if p_periode > wl_vandaag() then
+    raise exception 'TOEKOMST';
+  end if;
+  if not exists (select 1 from wl_lijsten where id = p_lijst and actief) then
+    raise exception 'NIET_GEVONDEN';
+  end if;
+  if coalesce(trim(p_tekst), '') = '' then
+    delete from wl_lijst_opmerkingen where lijst_id = p_lijst and periode = p_periode;
+  else
+    insert into wl_lijst_opmerkingen (lijst_id, periode, tekst, medewerker_id, naam)
+    values (p_lijst, p_periode, left(trim(p_tekst), 1000), m.id, m.voornaam || ' ' || m.achternaam)
+    on conflict (lijst_id, periode) do update
+      set tekst = excluded.tekst, medewerker_id = excluded.medewerker_id, naam = excluded.naam, tijd = now();
+  end if;
+end $$;
+
+-- ---------- Foto's ---------------------------------------------------
+
+create or replace function public.wl_foto_opslaan(p_token text, p_lijst uuid, p_taak text, p_periode date, p_data text) returns void
+language plpgsql security definer set search_path = public, extensions as $$
+declare m public.wl_medewerkers;
+begin
+  m := wl_sessie(p_token);
+  if p_data is null or p_data !~ '^data:image/jpeg;base64,[A-Za-z0-9+/=]+$' or length(p_data) > 400000 then
+    raise exception 'FOTO_ONGELDIG';
+  end if;
+  if not exists (select 1 from wl_aftekeningen
+                  where lijst_id = p_lijst and taak_id = p_taak and periode = p_periode
+                    and (medewerker_id = m.id or m.rol = 'beheerder')) then
+    raise exception 'GEEN_RECHT';
+  end if;
+  insert into wl_fotos (lijst_id, taak_id, periode, data, naam)
+  values (p_lijst, p_taak, p_periode, p_data, m.voornaam || ' ' || m.achternaam)
+  on conflict (lijst_id, taak_id, periode) do update set data = excluded.data, naam = excluded.naam, tijd = now();
+end $$;
+
+create or replace function public.wl_foto(p_token text, p_lijst uuid, p_taak text, p_periode date) returns text
+language plpgsql security definer set search_path = public, extensions as $$
+declare v text;
+begin
+  perform wl_sessie(p_token);
+  select data into v from wl_fotos where lijst_id = p_lijst and taak_id = p_taak and periode = p_periode;
+  return v;
+end $$;
+
+create or replace function public.wl_foto_verwijderen(p_token text, p_lijst uuid, p_taak text, p_periode date) returns void
+language plpgsql security definer set search_path = public, extensions as $$
+declare m public.wl_medewerkers;
+begin
+  m := wl_sessie(p_token);
+  if not exists (select 1 from wl_aftekeningen
+                  where lijst_id = p_lijst and taak_id = p_taak and periode = p_periode
+                    and (medewerker_id = m.id or m.rol = 'beheerder')) then
+    raise exception 'GEEN_RECHT';
+  end if;
+  delete from wl_fotos where lijst_id = p_lijst and taak_id = p_taak and periode = p_periode;
 end $$;
 
 -- ---------- Beheer: lijsten ------------------------------------------
@@ -354,9 +452,14 @@ begin
                                         'medewerker_id', medewerker_id, 'taken', taken) order by categorie, naam)
         from wl_lijsten where actief), '[]'),
     'aftekeningen', coalesce((
-      select json_agg(json_build_object('lijst_id', lijst_id, 'taak_id', taak_id, 'periode', periode,
-                                        'naam', naam, 'tijd', tijd, 'opmerking', opmerking))
-        from wl_aftekeningen
+      select json_agg(json_build_object('lijst_id', a.lijst_id, 'taak_id', a.taak_id, 'periode', a.periode,
+                                        'naam', a.naam, 'tijd', a.tijd, 'opmerking', a.opmerking,
+                                        'foto', exists (select 1 from wl_fotos f where f.lijst_id = a.lijst_id and f.taak_id = a.taak_id and f.periode = a.periode)))
+        from wl_aftekeningen a
+       where a.periode between date_trunc('week', p_van)::date and p_tot), '[]'),
+    'lijstopmerkingen', coalesce((
+      select json_agg(json_build_object('lijst_id', lijst_id, 'periode', periode, 'tekst', tekst, 'naam', naam, 'tijd', tijd))
+        from wl_lijst_opmerkingen
        where periode between date_trunc('week', p_van)::date and p_tot), '[]')
   );
 end $$;
@@ -374,6 +477,8 @@ revoke all on function
   public.wl_opmerking(text, uuid, text, date, text),
   public.wl_lijst_opslaan(text, uuid, text, text, text, uuid, jsonb), public.wl_lijst_verwijderen(text, uuid),
   public.wl_medewerker_opslaan(text, uuid, text, text, text, text), public.wl_medewerker_verwijderen(text, uuid),
+  public.wl_lijst_opmerking(text, uuid, date, text), public.wl_foto_opslaan(text, uuid, text, date, text),
+  public.wl_foto(text, uuid, text, date), public.wl_foto_verwijderen(text, uuid, text, date),
   public.wl_export(text, date, date)
   from public;
 
@@ -384,6 +489,8 @@ grant execute on function
   public.wl_opmerking(text, uuid, text, date, text),
   public.wl_lijst_opslaan(text, uuid, text, text, text, uuid, jsonb), public.wl_lijst_verwijderen(text, uuid),
   public.wl_medewerker_opslaan(text, uuid, text, text, text, text), public.wl_medewerker_verwijderen(text, uuid),
+  public.wl_lijst_opmerking(text, uuid, date, text), public.wl_foto_opslaan(text, uuid, text, date, text),
+  public.wl_foto(text, uuid, text, date), public.wl_foto_verwijderen(text, uuid, text, date),
   public.wl_export(text, date, date)
   to anon, authenticated;
 

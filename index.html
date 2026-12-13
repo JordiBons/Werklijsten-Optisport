@@ -67,6 +67,13 @@ input[type=date]{height:44px;border-radius:12px;border:1px solid var(--line);bac
 .task.done .t{color:var(--mute)}
 .who{display:block;font-size:13px;color:var(--ink);font-weight:500}
 .who em{font-weight:400;color:var(--mute)}
+.lo{border-top:1px solid var(--line);padding-top:12px}
+.lot{margin:0 0 10px;white-space:pre-wrap;background:var(--bg);border-radius:12px;padding:10px 12px}
+.lot span{display:block;font-size:13px;color:var(--mute);white-space:normal;margin-top:4px}
+.foto img{display:block;max-width:100%;max-height:45vh;border-radius:12px;margin-top:12px}
+.fbar{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+label.btn{margin:0;cursor:pointer;font-size:16px;font-weight:500}
+.btn.busy{opacity:.55;pointer-events:none}
 .empty{background:var(--card);border-radius:18px;padding:28px;text-align:center;color:var(--mute)}
 .note{font-size:14px;color:var(--mute);margin:-6px 0 18px}
 .row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
@@ -128,7 +135,7 @@ const MSG={LOGIN_ONJUIST:'Naam of pincode klopt niet.',GEBLOKKEERD:'Te vaak een 
   PIN_ONGELDIG:'De pincode moet uit precies 6 cijfers bestaan.',PIN_ONJUIST:'Je huidige pincode klopt niet.',NAAM_BESTAAT:'Er bestaat al een medewerker met deze naam.',
   NAAM_LEEG:'Vul een voornaam en achternaam in.',GEEN_RECHT:'Dit mag je niet doen.',TOEKOMST:'Je kunt niet vooruit aftekenen.',ONBEKENDE_TAAK:'Deze taak bestaat niet meer. Vernieuw de pagina.',
   EIGEN_ROL:'Je kunt jezelf geen medewerker maken.',EIGEN_ACCOUNT:'Je kunt jezelf niet verwijderen.',AL_INGERICHT:'De app is al ingericht. Log in.',LIJST_ONVOLLEDIG:'Geef de lijst een naam en minstens één taak.',
-  PERIODE_ONGELDIG:'Kies een periode van maximaal een jaar.',OFFLINE:'Geen verbinding. Controleer het internet en probeer opnieuw.',NIET_GEVONDEN:'Niet gevonden. Vernieuw de pagina.'};
+  PERIODE_ONGELDIG:'Kies een periode van maximaal een jaar.',FOTO_ONGELDIG:'Deze foto kan niet worden opgeslagen. Probeer een andere foto.',OFFLINE:'Geen verbinding. Controleer het internet en probeer opnieuw.',NIET_GEVONDEN:'Niet gevonden. Vernieuw de pagina.'};
 const msg=e=>MSG[e?.message]||'Er ging iets mis. Probeer het opnieuw.';
 
 // ---------- Verbinding ----------
@@ -156,7 +163,8 @@ const empName=id=>{const e=S.data?.medewerkers.find(x=>x.id===id);return e?e.voo
 const per=l=>l.frequentie==='wekelijks'?monday(S.date):S.date;
 const key=(l,t,p)=>l+'|'+t+'|'+p;
 let AF=new Map();
-function indexAf(){AF=new Map((S.data?.aftekeningen||[]).map(a=>[key(a.lijst_id,a.taak_id,a.periode),a]))}
+let LO=new Map();
+function indexAf(){AF=new Map((S.data?.aftekeningen||[]).map(a=>[key(a.lijst_id,a.taak_id,a.periode),a]));LO=new Map((S.data?.lijstopmerkingen||[]).map(o=>[o.lijst_id+'|'+o.periode,o]))}
 
 // ---------- Schermen buiten de app ----------
 function gate(inner){$('#app').innerHTML=`<div class="gate"><div style="width:min(440px,100%)">${inner}${installHint()}</div></div>`}
@@ -249,7 +257,8 @@ function vAf(){
     <p class="meta">${l.categorie?esc(l.categorie)+' · ':''}${l.frequentie==='wekelijks'?'Wekelijks, week '+weekNr(S.date):'Dagelijks'} · ${l.medewerker_id?esc(empName(l.medewerker_id)||'onbekend'):'Iedereen'} · ${n}/${l.taken.length}</p>
     <div class="prog"><i style="width:${l.taken.length?n/l.taken.length*100:0}%"></i></div>
     ${l.taken.map(t=>{const k=key(l.id,t.id,p),a=AF.get(k);
-      return `<button class="task${a?' done':''}${S.busy.has(k)?' busy':''}" data-act="tick" data-l="${esc(l.id)}" data-t="${esc(t.id)}"><span class="box"></span><span class="t">${esc(t.tekst)}${a?`<span class="who">${esc(a.naam)} · ${hhmm(a.tijd)}${a.opmerking?` <em>· ${esc(a.opmerking)}</em>`:''}</span>`:''}</span></button>`}).join('')}
+      return `<button class="task${a?' done':''}${S.busy.has(k)?' busy':''}" data-act="tick" data-l="${esc(l.id)}" data-t="${esc(t.id)}"><span class="box"></span><span class="t">${esc(t.tekst)}${a?`<span class="who">${esc(a.naam)} · ${hhmm(a.tijd)}${a.opmerking?` <em>· ${esc(a.opmerking)}</em>`:''}${a.foto?' <em>· foto</em>':''}</span>`:''}</span></button>`}).join('')}
+    ${(o=>`<div class="lo">${o?`<p class="lot">${esc(o.tekst)}<span>${esc(o.naam)} · ${hhmm(o.tijd)}</span></p>`:''}<button class="btn ghost" data-act="lijstOpm" data-l="${esc(l.id)}">${o?'Opmerking bewerken':'+ Opmerking bij deze lijst'}</button></div>`)(LO.get(l.id+'|'+p))}
     </section>`}).join('')+'</div>';
 }
 
@@ -275,7 +284,7 @@ function vMw(){
 
 function vEx(){
   return `<div class="bar"><h2>Export</h2></div>
-  <div class="card"><p style="margin:0">Kies een periode. Je krijgt een CSV-bestand dat direct opent in Excel, met per taak of, door wie en hoe laat hij is afgetekend.</p>
+  <div class="card"><p style="margin:0">Kies een periode. Je krijgt een CSV-bestand dat direct opent in Excel, met per taak of, door wie en hoe laat hij is afgetekend, plus de opmerkingen. Foto's bekijk je in de app.</p>
   <div class="bar" style="margin:14px 0 0"><label style="margin:0">Van<br><input type="date" id="exF" value="${S.exFrom}" max="${today()}"></label>
   <label style="margin:0">Tot en met<br><input type="date" id="exT" value="${S.exTo}" max="${today()}"></label>
   <button class="btn pri" data-act="export" style="align-self:end">Maak export</button></div></div>
@@ -286,13 +295,13 @@ async function doExport(){
   const f=S.exFrom,t=S.exTo;if(!f||!t||f>t){toast('Kies een geldige periode');return}
   $('#exOut').innerHTML='<p class="empty">Gegevens ophalen…</p>';
   let d;try{d=await api('wl_export',{p_van:f,p_tot:t})}catch(e){$('#exOut').innerHTML='';toast(msg(e));return}
-  const A=new Map(d.aftekeningen.map(a=>[key(a.lijst_id,a.taak_id,a.periode),a]));
-  const rows=[['Datum','Week','Lijst','Soort','Frequentie','Taak','Status','Afgetekend door','Tijd','Opmerking']],stat=[];
+  const A=new Map(d.aftekeningen.map(a=>[key(a.lijst_id,a.taak_id,a.periode),a])),O=new Map((d.lijstopmerkingen||[]).map(o=>[o.lijst_id+'|'+o.periode,o]));
+  const rows=[['Datum','Week','Lijst','Soort','Frequentie','Taak','Status','Afgetekend door','Tijd','Opmerking','Foto','Opmerking bij lijst']],stat=[];
   for(const l of d.lijsten){
     const ps=[];for(let x=f;x<=t;x=addDays(x,1)){const p=l.frequentie==='wekelijks'?monday(x):x;if(!ps.includes(p))ps.push(p)}
     let tot=0,ok=0;
     for(const p of ps)for(const tk of l.taken){const a=A.get(key(l.id,tk.id,p));tot++;if(a)ok++;
-      rows.push([nlShort(p),weekNr(p),l.naam,l.categorie,l.frequentie==='wekelijks'?'Wekelijks':'Dagelijks',tk.tekst,a?'Afgetekend':'Open',a?.naam||'',a?hhmm(a.tijd):'',a?.opmerking||''])}
+      rows.push([nlShort(p),weekNr(p),l.naam,l.categorie,l.frequentie==='wekelijks'?'Wekelijks':'Dagelijks',tk.tekst,a?'Afgetekend':'Open',a?.naam||'',a?hhmm(a.tijd):'',a?.opmerking||'',a?.foto?'Ja':'',(o=>o?o.tekst+' ('+o.naam+')':'')(O.get(l.id+'|'+p))])}
     stat.push({l,tot,ok});
   }
   const cell=v=>{v=String(v);return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
@@ -322,15 +331,52 @@ async function tick(lid,tid){
   catch(e){AF.delete(k);toast(msg(e))}
   S.busy.delete(k);indexAf();render();
 }
-function detail(l,t,p,a){
-  const mag=a.medewerker_id===S.me.id||isAdmin();
+function detail(l,t,p,a,img,txt){
+  const mag=a.medewerker_id===S.me.id||isAdmin(),args={p_lijst:l.id,p_taak:t.id,p_periode:p};
+  const opm=txt??a.opmerking??'';
   dialog(`<h3>${esc(t.tekst)}</h3><p class="meta">${esc(l.naam)} · afgetekend door <b>${esc(a.naam)}</b> op ${esc(new Date(a.tijd).toLocaleDateString('nl-NL'))} om ${hhmm(a.tijd)}</p>
-    ${mag?`<label for="opm">Opmerking (bijv. een meetwaarde of bijzonderheid)</label><textarea class="f" id="opm" maxlength="500" style="min-height:90px">${esc(a.opmerking||'')}</textarea>`:a.opmerking?`<p>${esc(a.opmerking)}</p>`:''}
+    ${mag?`<label for="opm">Opmerking (bijv. een meetwaarde of bijzonderheid)</label><textarea class="f" id="opm" maxlength="500" style="min-height:90px">${esc(opm)}</textarea>`:a.opmerking?`<p>${esc(a.opmerking)}</p>`:''}
+    <div class="foto" id="fBox">${a.foto&&!img?'<p class="meta">Foto laden…</p>':''}</div>
+    ${mag?`<div class="fbar"><label class="btn" id="fLab"><input type="file" accept="image/*" id="fIn" hidden>${a.foto?'Andere foto':'Foto toevoegen'}</label>${a.foto?'<button class="btn ghost" id="fDel">Foto verwijderen</button>':''}</div>`:''}
     <div class="acts">${mag?'<button class="btn ghost l" id="inB">Aftekening intrekken</button>':''}<button class="btn" data-act="close">Sluiten</button>${mag?'<button class="btn pri" id="svB">Opmerking opslaan</button>':''}</div>`);
+  const show=d=>{const b=$('#fBox');if(!b)return;b.innerHTML='<img alt="Foto bij deze taak">';b.firstChild.src=d};
+  if(img)show(img);
+  else if(a.foto)api('wl_foto',args).then(d=>{if(d)show(d);else $('#fBox').textContent=''}).catch(()=>{const b=$('#fBox');if(b)b.textContent='Foto kon niet worden geladen.'});
   if(!mag)return;
-  const args={p_lijst:l.id,p_taak:t.id,p_periode:p};
   $('#svB').onclick=async()=>{try{await api('wl_opmerking',{...args,p_tekst:$('#opm').value});closeD();toast('Opmerking opgeslagen');load(true)}catch(e){toast(msg(e))}};
-  $('#inB').onclick=async()=>{try{await api('wl_intrekken',args);closeD();toast('Aftekening ingetrokken');load(true)}catch(e){toast(msg(e))}};
+  $('#inB').onclick=()=>ask('Aftekening intrekken?',a.foto?'De foto wordt dan ook verwijderd.':'De taak staat daarna weer open.','Intrekken',async()=>{try{await api('wl_intrekken',args);toast('Aftekening ingetrokken');load(true)}catch(e){toast(msg(e))}});
+  $('#fIn').onchange=async ev=>{
+    const f=ev.target.files[0];if(!f)return;$('#fLab').classList.add('busy');$('#fLab').lastChild.textContent='Bezig met opslaan…';
+    try{const d=await compress(f);await api('wl_foto_opslaan',{...args,p_data:d});a.foto=true;toast('Foto opgeslagen');detail(l,t,p,a,d,$('#opm')?.value);load(true)}
+    catch(e){toast(e instanceof Error&&MSG[e.message]?msg(e):'Deze foto kan niet worden geopend. Probeer een andere foto.');detail(l,t,p,a,img,$('#opm')?.value)}
+  };
+  if($('#fDel'))$('#fDel').onclick=async()=>{try{await api('wl_foto_verwijderen',args);a.foto=false;toast('Foto verwijderd');detail(l,t,p,a,null,$('#opm')?.value);load(true)}catch(e){toast(msg(e))}};
+}
+
+// Foto verkleinen tot max. 1000 px en JPEG van hooguit ~250 KB
+async function compress(file){
+  const url=URL.createObjectURL(file);
+  try{
+    const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('FOTO_ONGELDIG'));i.src=url});
+    const sc=Math.min(1,1000/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');
+    c.width=Math.max(1,Math.round(img.naturalWidth*sc));c.height=Math.max(1,Math.round(img.naturalHeight*sc));
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    let q=0.7,d=c.toDataURL('image/jpeg',q);
+    while(d.length>250000&&q>0.3){q-=0.1;d=c.toDataURL('image/jpeg',q)}
+    if(!d.startsWith('data:image/jpeg'))throw new Error('FOTO_ONGELDIG');
+    return d;
+  }finally{URL.revokeObjectURL(url)}
+}
+
+function lijstOpm(lid){
+  const l=S.data.lijsten.find(x=>x.id===lid);if(!l)return;
+  const p=per(l),o=LO.get(lid+'|'+p);
+  dialog(`<form id="lof"><h3>Opmerking bij ${esc(l.naam)}</h3><p class="meta">${l.frequentie==='wekelijks'?'Week '+weekNr(p):esc(nlDate(p))}${o?` · laatst aangepast door ${esc(o.naam)} om ${hhmm(o.tijd)}`:''}</p>
+    <label for="loT">Opmerking (niet verplicht)</label><textarea class="f" id="loT" maxlength="1000" style="min-height:120px" placeholder="Bijv. kleedkamer 3 buiten gebruik, extra drukte, iets wat de volgende dienst moet weten">${esc(o?.tekst||'')}</textarea>
+    <p class="note" style="margin:8px 0 0">Iedereen kan deze opmerking aanvullen. Maak het veld leeg om de opmerking te verwijderen.</p>
+    <div class="acts"><button class="btn" type="button" data-act="close">Annuleren</button><button class="btn pri">Opslaan</button></div></form>`);
+  $('#lof').onsubmit=async ev=>{ev.preventDefault();
+    try{await api('wl_lijst_opmerking',{p_lijst:lid,p_periode:p,p_tekst:$('#loT').value});closeD();toast('Opmerking opgeslagen');load(true)}catch(e){toast(msg(e))}};
 }
 
 function editL(id){
@@ -384,6 +430,7 @@ document.addEventListener('click',ev=>{
   const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id;
   if(a==='close')closeD();
   else if(a==='tick')tick(b.dataset.l,b.dataset.t);
+  else if(a==='lijstOpm')lijstOpm(b.dataset.l);
   else if(a==='day'){S.date=addDays(S.date,+b.dataset.n);if(S.date>today())S.date=today();load()}
   else if(a==='today'){S.date=today();load()}
   else if(a==='logout')logout();

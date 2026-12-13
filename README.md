@@ -9,10 +9,12 @@ Een simpele webapp om werkprocessen af te tekenen: schoonmaaklijsten, controlero
 - **Inloggen** met voornaam, achternaam en een pincode van 6 cijfers. Na 5 foute pogingen is het account 15 minuten geblokkeerd.
 - **Gedeelde tablets**: vink bij het inloggen "Gedeeld apparaat" aan. Na 5 minuten zonder gebruik wordt iemand dan automatisch uitgelogd.
 - **Aftekenen** per dag (of per week bij wekelijkse lijsten), met naam en tijd. Na het aftekenen kun je een opmerking toevoegen, bijvoorbeeld een meetwaarde.
+- **Opmerking per lijst**: onderaan elke lijst kan iedereen per dag (of week) een opmerking kwijt, bijvoorbeeld voor de volgende dienst. Niet verplicht.
+- **Foto per taak**: tik op een afgetekende taak en kies *Foto toevoegen*. De foto wordt automatisch verkleind (meestal 50–150 KB). Niet verplicht. Trek je de aftekening in, dan verdwijnt de foto ook.
 - **Twee rollen**:
   - *Medewerker*: aftekenen, en de eigen aftekeningen intrekken of van een opmerking voorzien.
   - *Beheerder*: daarnaast lijsten en medewerkers beheren, pincodes resetten en exporteren.
-- **Export** naar CSV voor Excel, over een gekozen periode, met per taak de status, wie hem aftekende, hoe laat, en een eventuele opmerking.
+- **Export** naar CSV voor Excel, over een gekozen periode, met per taak de status, wie hem aftekende, hoe laat, de opmerkingen en of er een foto is. Foto's zelf bekijk je in de app.
 
 ## Online zetten: stap voor stap
 
