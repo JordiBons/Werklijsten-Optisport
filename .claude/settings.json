@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__Supabase",
+      "Bash(git push:*)",
+      "Bash(git -c push.negotiate=true push:*)"
+    ]
+  }
+}
