@@ -91,7 +91,9 @@ Open de link. Omdat er nog niemand bestaat, vraagt de app om **je eigen hoofdbeh
 
 ## Pincode vergeten
 
-- **Medewerker**: een leidinggevende of hoofdbeheerder geeft een nieuwe pincode via *Team* → *Bewerken*.
+Nieuwe accounts en gereset accounts krijgen pincode **123456**. Bij de eerste keer inloggen moet de medewerker meteen een eigen pincode kiezen (123456 mag niet).
+
+- **Medewerker**: een leidinggevende of hoofdbeheerder reset de pincode via *Team* → *Bewerken* → *Pincode resetten naar 123456*.
 - **Leidinggevende**: een hoofdbeheerder doet hetzelfde.
 - **Hoofdbeheerder**: een tweede hoofdbeheerder kan je pincode resetten. Daarom is het verstandig om er altijd twee te hebben. Lukt dat niet, open dan in Supabase de *SQL Editor* en voer dit uit (met je eigen naam en een nieuwe pincode van 6 cijfers):
 

@@ -156,7 +156,7 @@ const CATS=['Schoonmaak','Controleronde','Technisch','Opening en sluiting','Over
 const IDLE_MIN=5;
 const ls={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}}};
 const MSG={LOGIN_ONJUIST:'Naam of pincode klopt niet.',GEBLOKKEERD:'Te vaak een verkeerde pincode. Probeer het over 15 minuten opnieuw of vraag een leidinggevende je pincode te resetten.',
-  PIN_ONGELDIG:'De pincode moet uit precies 6 cijfers bestaan.',PIN_ONJUIST:'Je huidige pincode klopt niet.',NAAM_BESTAAT:'Er bestaat al een medewerker met deze naam.',
+  PIN_ONGELDIG:'De pincode moet uit precies 6 cijfers bestaan.',PIN_ONJUIST:'Je huidige pincode klopt niet.',PIN_STANDAARD:'Kies een andere pincode dan 123456.',PIN_WIJZIGEN:'Kies eerst een eigen pincode. Log opnieuw in.',NAAM_BESTAAT:'Er bestaat al een medewerker met deze naam.',
   NAAM_LEEG:'Vul een voornaam en achternaam in.',GEEN_RECHT:'Dit mag je niet doen.',TOEKOMST:'Je kunt niet vooruit aftekenen.',ONBEKENDE_TAAK:'Deze taak bestaat niet meer. Vernieuw de pagina.',
   EIGEN_ROL:'Je kunt je eigen rol niet wijzigen.',EIGEN_ACCOUNT:'Je kunt jezelf niet verwijderen.',AL_INGERICHT:'De app is al ingericht. Log in.',LIJST_ONVOLLEDIG:'Geef de lijst een naam en minstens één taak.',
   PERIODE_ONGELDIG:'Kies een periode van maximaal een jaar.',FOTO_ONGELDIG:'Deze foto kan niet worden opgeslagen. Probeer een andere foto.',OFFLINE:'Geen verbinding. Controleer het internet en probeer opnieuw.',NIET_GEVONDEN:'Niet gevonden. Vernieuw de pagina.',GROEP_BESTAAT:'Er bestaat al een groep met deze naam.',STATUS_ONGELDIG:'Kies akkoord of niet akkoord.'};
@@ -172,7 +172,7 @@ async function rpc(fn,args={}){
   try{r=await fetch(CFG.url.replace(/\/$/,'')+(CFG.rest??'/rest/v1')+'/rpc/'+fn,{method:'POST',headers:h,body:JSON.stringify(args)})}
   catch{throw new Error('OFFLINE')}
   const j=await r.json().catch(()=>null);
-  if(!r.ok){const e=new Error(j?.message||'FOUT');if(e.message==='SESSIE_VERLOPEN')logout(true);throw e}
+  if(!r.ok){const e=new Error(j?.message||'FOUT');if(e.message==='SESSIE_VERLOPEN'||e.message==='PIN_WIJZIGEN')logout(true);throw e}
   return j;
 }
 const api=(fn,args={})=>rpc(fn,{p_token:S.token,...args});
@@ -242,11 +242,32 @@ function showLogin(setup){
       if(r.fout){$('#lE').textContent=MSG[r.fout];$('#lP').value='';$('#lP').focus();btn.disabled=false;return}
       S.shared=$('#lS').checked;ls.set('wl-shared',S.shared?'1':'0');
       S.token=r.token;S.me=r.me;ls.set('wl-token',r.token);touch();
+      if(r.me.pin_wijzigen)return eigenPin(p);
       S.date=today();S.view='aftekenen';history.replaceState(null,'','#aftekenen');
       await load();
     }catch(e){$('#lE').textContent=msg(e);btn.disabled=false}
   };
   $('#lV').focus();
+}
+
+// Eerste keer inloggen (of na een reset): eerst een eigen pincode kiezen
+function eigenPin(oud){
+  gate(`<h1>Welkom, ${esc(S.me.voornaam)}!</h1><p class="sub">Kies eerst je eigen pincode van 6 cijfers. Die gebruik je voortaan om in te loggen.</p>
+  <form class="card" id="epF" autocomplete="off">
+    <label for="ep1">Nieuwe pincode</label><input class="f pin" id="ep1" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="off">
+    <label for="ep2">Herhaal nieuwe pincode</label><input class="f pin" id="ep2" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="off">
+    <p class="err" id="epE" role="alert"></p>
+    <button class="btn pri wide">Pincode opslaan</button>
+    <button class="btn ghost wide" type="button" data-act="logout" style="margin-top:8px">Uitloggen</button>
+  </form>`);
+  $('#epF').onsubmit=async ev=>{ev.preventDefault();const a=$('#ep1').value,b=$('#ep2').value,btn=ev.target.querySelector('button.pri');
+    if(a!==b){$('#epE').textContent='De pincodes zijn niet gelijk.';return}
+    if(a==='123456'){$('#epE').textContent=MSG.PIN_STANDAARD;return}
+    btn.disabled=true;
+    try{await rpc('wl_pin_wijzigen',{p_token:S.token,p_oud:oud,p_nieuw:a});S.me.pin_wijzigen=false;
+      S.date=today();S.view='aftekenen';history.replaceState(null,'','#aftekenen');await load();toast('Je pincode is opgeslagen')}
+    catch(e){$('#epE').textContent=msg(e);btn.disabled=false}};
+  $('#ep1').focus();
 }
 
 async function logout(expired){
@@ -326,9 +347,9 @@ function vLijst(){
 function vMw(){
   const M=S.data.medewerkers;
   return `<div class="bar"><h2>Medewerkers</h2><button class="btn pri" data-act="editM">+ Medewerker</button></div>
-  <p class="note">Medewerkers loggen in met voornaam, achternaam en een pincode van 6 cijfers. Geef de pincode persoonlijk door.</p>
+  <p class="note">Medewerkers loggen in met voornaam, achternaam en een pincode van 6 cijfers. De eerste keer is dat 123456; daarna kiezen ze een eigen pincode.</p>
   <div class="card">${M.map(m=>{const k=S.data.lijsten.filter(l=>l.medewerker_id===m.id).map(l=>l.naam);
-    return `<div class="row"><span class="t"><b>${esc(m.voornaam+' '+m.achternaam)}</b>${m.rol!=='medewerker'?`<span class="tag">${ROL[m.rol].toLowerCase()}</span>`:''}${m.geblokkeerd?'<span class="tag red">geblokkeerd</span>':''}
+    return `<div class="row"><span class="t"><b>${esc(m.voornaam+' '+m.achternaam)}</b>${m.rol!=='medewerker'?`<span class="tag">${ROL[m.rol].toLowerCase()}</span>`:''}${m.geblokkeerd?'<span class="tag red">geblokkeerd</span>':''}${m.pin_wijzigen?'<span class="tag">nog geen eigen pincode</span>':''}
     <small>${m.rol==='hoofdbeheerder'?'Ziet alle lijsten':m.groepen.length?'Groep: '+esc(m.groepen.map(grpNaam).filter(Boolean).join(', ')):'Geen groep: ziet alleen lijsten zonder groep'}${k.length?' · gekoppeld aan: '+esc(k.join(', ')):''}</small></span>
     ${isHoofd()||m.rol==='medewerker'?`<button class="btn" data-act="editM" data-id="${esc(m.id)}">Bewerken</button>`:''}${m.id!==S.me.id&&(isHoofd()||m.rol==='medewerker')?`<button class="btn ghost" data-act="delM" data-id="${esc(m.id)}">Verwijderen</button>`:''}</div>`}).join('')}</div>`;
 }
@@ -547,16 +568,15 @@ function editM(id){
     <div><label for="mA">Achternaam</label><input class="f" id="mA" required value="${esc(m.achternaam)}"></div></div>
     ${isHoofd()?`<label for="mR">Rol</label><select class="f" id="mR"><option value="medewerker">Medewerker: alleen aftekenen</option><option value="beheerder">Leidinggevende: controle, export, lijsten en medewerkers van eigen groep(en)</option><option value="hoofdbeheerder">Hoofdbeheerder: alles</option></select>`:'<input type="hidden" id="mR" value="medewerker">'}
     ${mg.g.length?`<label>Groepen (toegang tot lijsten)</label><div class="gcheck">${mg.g.map(g=>`<label class="chip"><input type="checkbox" name="mg" value="${esc(g.id)}" ${(m.groepen||[]).includes(g.id)?'checked':''}> ${esc(g.naam)}${g.alles?' (alles)':''}</label>`).join('')}</div><p class="note" style="margin:6px 0 0">Hoofdbeheerders zien altijd alle lijsten. Leidinggevenden zien de lijsten van hun eigen groep(en).</p>`:''}
-    <label for="mP">${id?'Nieuwe pincode (leeg laten = niet wijzigen)':'Pincode (6 cijfers)'}</label>
-    <div style="display:flex;gap:10px"><input class="f pin" id="mP" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" ${id?'':'required'} autocomplete="off"><button class="btn" type="button" id="mG">Maak pincode</button></div>
-    ${id&&m.geblokkeerd?'<p class="note" style="margin:8px 0 0">Deze medewerker is geblokkeerd. Een nieuwe pincode heft de blokkade op.</p>':''}
+    ${id?`<label class="chip" style="margin-top:16px;width:100%;height:auto;min-height:44px;padding:8px 14px"><input type="checkbox" id="mP"> Pincode resetten naar 123456</label>
+    <p class="note" style="margin:6px 0 0">${m.geblokkeerd?'Deze medewerker is geblokkeerd. Een reset heft de blokkade op. ':''}Na een reset kiest de medewerker bij het inloggen een eigen pincode.</p>`
+    :'<p class="note" style="margin:14px 0 0">De startpincode is <b>123456</b>. Bij de eerste keer inloggen kiest de medewerker een eigen pincode.</p>'}
     <p class="err" id="mE"></p>
     <div class="acts"><button class="btn" type="button" data-act="close">Annuleren</button><button class="btn pri">Opslaan</button></div></form>`);
   $('#mR').value=m.rol;
-  $('#mG').onclick=()=>{const a=new Uint32Array(1);crypto.getRandomValues(a);$('#mP').value=String(a[0]%1000000).padStart(6,'0')};
-  $('#mf').onsubmit=async ev=>{ev.preventDefault();const pin=$('#mP').value;
+  $('#mf').onsubmit=async ev=>{ev.preventDefault();const pin=!id||$('#mP').checked?'123456':null;
     try{await api('wl_medewerker_opslaan',{p_id:id||null,p_voornaam:$('#mV').value,p_achternaam:$('#mA').value,p_rol:$('#mR').value,p_pin:pin||null,p_groepen:[...document.querySelectorAll('input[name=mg]:checked')].map(x=>x.value)});
-      closeD();toast(pin?`Opgeslagen. Pincode: ${pin}. Geef deze persoonlijk door.`:'Opgeslagen');load(true)}catch(e){$('#mE').textContent=msg(e)}};
+      closeD();toast(pin?'Opgeslagen. Inloggen met pincode 123456, daarna kiest de medewerker een eigen pincode.':'Opgeslagen');load(true)}catch(e){$('#mE').textContent=msg(e)}};
 }
 
 function account(){

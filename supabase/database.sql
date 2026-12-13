@@ -38,6 +38,9 @@ update public.wl_medewerkers set rol = 'hoofdbeheerder'
  where id = (select id from public.wl_medewerkers where actief and rol = 'beheerder' order by aangemaakt limit 1)
    and not exists (select 1 from public.wl_medewerkers where actief and rol = 'hoofdbeheerder');
 
+-- Na aanmaken of resetten (standaardpincode 123456) moet de medewerker eerst een eigen pincode kiezen
+alter table public.wl_medewerkers add column if not exists pin_wijzigen boolean not null default false;
+
 create table if not exists public.wl_sessies (
   token          text primary key,
   medewerker_id  uuid not null references public.wl_medewerkers on delete cascade,
@@ -153,7 +156,8 @@ end $$;
 create or replace function public.wl_me_json(m public.wl_medewerkers) returns json
 language sql stable set search_path = public, extensions as $$
   select json_build_object('id', m.id, 'voornaam', m.voornaam, 'achternaam', m.achternaam,
-                           'naam', m.voornaam || ' ' || m.achternaam, 'rol', m.rol)
+                           'naam', m.voornaam || ' ' || m.achternaam, 'rol', m.rol,
+                           'pin_wijzigen', m.pin_wijzigen)
 $$;
 
 create or replace function public.wl_sessie(p_token text) returns public.wl_medewerkers
@@ -165,6 +169,9 @@ begin
    where s.token = p_token and s.verloopt > now() and mw.actief;
   if not found then
     raise exception 'SESSIE_VERLOPEN';
+  end if;
+  if m.pin_wijzigen then
+    raise exception 'PIN_WIJZIGEN';
   end if;
   update wl_sessies set verloopt = now() + interval '30 days'
    where token = p_token and verloopt < now() + interval '29 days';
@@ -273,6 +280,9 @@ begin
     raise exception 'AL_INGERICHT';
   end if;
   perform wl_check_pin(p_pin);
+  if p_pin = '123456' then
+    raise exception 'PIN_STANDAARD';
+  end if;
   if coalesce(trim(p_voornaam), '') = '' or coalesce(trim(p_achternaam), '') = '' then
     raise exception 'NAAM_LEEG';
   end if;
@@ -290,12 +300,21 @@ create or replace function public.wl_pin_wijzigen(p_token text, p_oud text, p_ni
 language plpgsql security definer set search_path = public, extensions as $$
 declare m public.wl_medewerkers;
 begin
-  m := wl_sessie(p_token);
+  -- Geen wl_sessie: dit moet ook werken als de pincode nog gewijzigd moet worden
+  select mw.* into m
+    from wl_sessies s join wl_medewerkers mw on mw.id = s.medewerker_id
+   where s.token = p_token and s.verloopt > now() and mw.actief;
+  if not found then
+    raise exception 'SESSIE_VERLOPEN';
+  end if;
   if m.pin_hash <> crypt(coalesce(p_oud, ''), m.pin_hash) then
     raise exception 'PIN_ONJUIST';
   end if;
   perform wl_check_pin(p_nieuw);
-  update wl_medewerkers set pin_hash = crypt(p_nieuw, gen_salt('bf')) where id = m.id;
+  if p_nieuw = '123456' then
+    raise exception 'PIN_STANDAARD';
+  end if;
+  update wl_medewerkers set pin_hash = crypt(p_nieuw, gen_salt('bf')), pin_wijzigen = false where id = m.id;
 end $$;
 
 -- ---------- Gegevens ophalen -----------------------------------------
@@ -312,7 +331,7 @@ begin
     'lijsten', wl_lijsten_json(m),
     'medewerkers', coalesce((
       select json_agg(json_build_object('id', mw.id, 'voornaam', mw.voornaam, 'achternaam', mw.achternaam, 'rol', mw.rol,
-                                        'geblokkeerd', coalesce(mw.geblokkeerd_tot > now(), false),
+                                        'geblokkeerd', coalesce(mw.geblokkeerd_tot > now(), false), 'pin_wijzigen', mw.pin_wijzigen,
                                         'groepen', coalesce((select json_agg(mg.groep_id) from wl_medewerker_groepen mg where mg.medewerker_id = mw.id), '[]'))
                       order by mw.voornaam, mw.achternaam)
         from wl_medewerkers mw where mw.actief), '[]'),
@@ -501,9 +520,10 @@ begin
     raise exception 'GEEN_RECHT';
   end if;
   if p_id is null then
+    p_pin := coalesce(nullif(p_pin, ''), '123456');
     perform wl_check_pin(p_pin);
-    insert into wl_medewerkers (voornaam, achternaam, pin_hash, rol)
-    values (trim(p_voornaam), trim(p_achternaam), crypt(p_pin, gen_salt('bf')), p_rol)
+    insert into wl_medewerkers (voornaam, achternaam, pin_hash, rol, pin_wijzigen)
+    values (trim(p_voornaam), trim(p_achternaam), crypt(p_pin, gen_salt('bf')), p_rol, true)
     returning id into v_id;
   else
     if p_id = m.id and p_rol <> m.rol then
@@ -511,7 +531,7 @@ begin
     end if;
     if coalesce(p_pin, '') <> '' then
       perform wl_check_pin(p_pin);
-      update wl_medewerkers set pin_hash = crypt(p_pin, gen_salt('bf')), fouten = 0, geblokkeerd_tot = null
+      update wl_medewerkers set pin_hash = crypt(p_pin, gen_salt('bf')), fouten = 0, geblokkeerd_tot = null, pin_wijzigen = true
        where id = p_id and actief;
     end if;
     update wl_medewerkers set voornaam = trim(p_voornaam), achternaam = trim(p_achternaam), rol = p_rol
