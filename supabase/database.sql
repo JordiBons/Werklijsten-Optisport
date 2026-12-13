@@ -529,6 +529,9 @@ begin
     if p_id = m.id and p_rol <> m.rol then
       raise exception 'EIGEN_ROL';
     end if;
+    if coalesce(p_pin, '') <> '' and p_id = m.id then
+      raise exception 'GEEN_RECHT';   -- eigen pincode alleen via wl_pin_wijzigen
+    end if;
     if coalesce(p_pin, '') <> '' then
       perform wl_check_pin(p_pin);
       update wl_medewerkers set pin_hash = crypt(p_pin, gen_salt('bf')), fouten = 0, geblokkeerd_tot = null, pin_wijzigen = true

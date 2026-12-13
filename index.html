@@ -568,13 +568,13 @@ function editM(id){
     <div><label for="mA">Achternaam</label><input class="f" id="mA" required value="${esc(m.achternaam)}"></div></div>
     ${isHoofd()?`<label for="mR">Rol</label><select class="f" id="mR"><option value="medewerker">Medewerker: alleen aftekenen</option><option value="beheerder">Leidinggevende: controle, export, lijsten en medewerkers van eigen groep(en)</option><option value="hoofdbeheerder">Hoofdbeheerder: alles</option></select>`:'<input type="hidden" id="mR" value="medewerker">'}
     ${mg.g.length?`<label>Groepen (toegang tot lijsten)</label><div class="gcheck">${mg.g.map(g=>`<label class="chip"><input type="checkbox" name="mg" value="${esc(g.id)}" ${(m.groepen||[]).includes(g.id)?'checked':''}> ${esc(g.naam)}${g.alles?' (alles)':''}</label>`).join('')}</div><p class="note" style="margin:6px 0 0">Hoofdbeheerders zien altijd alle lijsten. Leidinggevenden zien de lijsten van hun eigen groep(en).</p>`:''}
-    ${id?`<label class="chip" style="margin-top:16px;width:100%;height:auto;min-height:44px;padding:8px 14px"><input type="checkbox" id="mP"> Pincode resetten naar 123456</label>
+    ${id===S.me.id?'<p class="note" style="margin:14px 0 0">Je eigen pincode wijzig je via je naam rechtsboven.</p>':id?`<label class="chip" style="margin-top:16px;width:100%;height:auto;min-height:44px;padding:8px 14px"><input type="checkbox" id="mP"> Pincode resetten naar 123456</label>
     <p class="note" style="margin:6px 0 0">${m.geblokkeerd?'Deze medewerker is geblokkeerd. Een reset heft de blokkade op. ':''}Na een reset kiest de medewerker bij het inloggen een eigen pincode.</p>`
     :'<p class="note" style="margin:14px 0 0">De startpincode is <b>123456</b>. Bij de eerste keer inloggen kiest de medewerker een eigen pincode.</p>'}
     <p class="err" id="mE"></p>
     <div class="acts"><button class="btn" type="button" data-act="close">Annuleren</button><button class="btn pri">Opslaan</button></div></form>`);
   $('#mR').value=m.rol;
-  $('#mf').onsubmit=async ev=>{ev.preventDefault();const pin=!id||$('#mP').checked?'123456':null;
+  $('#mf').onsubmit=async ev=>{ev.preventDefault();const pin=!id||$('#mP')?.checked?'123456':null;
     try{await api('wl_medewerker_opslaan',{p_id:id||null,p_voornaam:$('#mV').value,p_achternaam:$('#mA').value,p_rol:$('#mR').value,p_pin:pin||null,p_groepen:[...document.querySelectorAll('input[name=mg]:checked')].map(x=>x.value)});
       closeD();toast(pin?'Opgeslagen. Inloggen met pincode 123456, daarna kiest de medewerker een eigen pincode.':'Opgeslagen');load(true)}catch(e){$('#mE').textContent=msg(e)}};
 }
